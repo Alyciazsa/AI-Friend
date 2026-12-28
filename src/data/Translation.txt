@@ -1,0 +1,336 @@
+﻿# AI Friend by AlyciaX: every text of the mod, in Thai.
+#
+# How to make it speak your language:
+# 1. Copy this file and leave the copy in this folder. Its name has to begin with "Translation", for example "Translation French.txt".
+#    You can also change this file itself.
+# 2. Write your language behind "Language". The game has: English, French, German, Italian, Spanish, Portuguese, Russian,
+#    Japanese, Korean, Chinese simplified, Chinese traditional and Thai. The file is used when the game is set to it.
+#    For a language that the game doesn't have, write its name all the same: the file is then always used.
+# 3. Every line is "English : translation". Change only the right side.
+#    {0}, {1} and {2} stand for names, places, numbers or keys. Keep them, and put them where your language wants them.
+#    \n begins a new line.
+# 4. A line that you delete, or leave empty on the right side, stays English.
+# 5. Save it as UTF-8. The mod reads a changed file again when you open the settings with F10.
+#    Lines with a mistake are left out. MelonLoader\Latest.log says which ones and why.
+
+Language : Thai
+
+
+# The settings popup (F10)
+On the way : ระหว่างทาง
+Close doors behind you : ปิดประตูตามหลัง
+When you are both through a door that one of you opened. Not in a fight, and doors that were open before stay open. : เมื่อผ่านประตูที่พวกคุณเปิดไปแล้วทั้งคู่ ไม่ปิดตอนต่อสู้ และประตูที่เปิดอยู่ก่อนแล้วจะปล่อยไว้
+Speech bubbles : กล่องคำพูด
+They say what they are doing. Zombies don't hear it. In co-op each player can turn it off for themselves. : บอกว่ากำลังทำอะไรอยู่ ซอมบี้ไม่ได้ยิน ใน Co-op แต่ละคนเปิดปิดของตัวเองได้
+Searching : การค้นของ
+Search boxes by themselves : ค้นกล่องเอง
+When they come past a box that nobody has looked into, and no threat is near. Also while you sneak. : เมื่อเดินผ่านกล่องที่ยังไม่มีใครค้นและไม่มีภัยอยู่ใกล้ๆ ตอนย่องก็ค้นด้วย
+Also use up lockpicks and bolt cutters : ใช้เครื่องมือเปิดกล่องล็อกเอง
+For locked boxes they search by themselves. When you click a locked box they always use a tool from their bag. : สำหรับกล่องล็อกที่ไปค้นเอง ส่วนกล่องล็อกที่คุณคลิก จะใช้เครื่องมือในกระเป๋าเสมอ
+What they take : ของที่ให้เก็บ
+Only what is ticked goes into their bag, the rest stays in the box. Mission items are always left for you. : เก็บเฉพาะของที่ติ๊กไว้ ที่เหลือทิ้งไว้ในกล่อง ส่วนไอเทมภารกิจจะเหลือไว้ให้คุณเสมอ
+Fighting : การต่อสู้
+Zombies before the gun is used : จำนวนซอมบี้ก่อนใช้ปืน
+They take the gun when at least this many zombies are after one of you. : จะใช้ปืนเมื่อมีซอมบี้ไล่ตามพวกคุณอย่างน้อยเท่านี้
+Rounds taken along : กระสุนที่พกไป
+The least a companion with a gun takes from the storage. : จำนวนกระสุนขั้นต่ำที่เพื่อนร่วมทางที่มีปืนหยิบไปจากที่เก็บของ
+Companion: temporary health : เพื่อน: พลังชีวิตชั่วคราว
+How many times the full health they have while they lie on the ground. : ตอนล้มอยู่ เพื่อนร่วมทางมีพลังชีวิตเป็นกี่เท่าของพลังชีวิตเต็ม
+You: temporary health : คุณ: พลังชีวิตชั่วคราว
+How many times your full health you have while you lie on the ground. : ตอนล้มอยู่ คุณมีพลังชีวิตเป็นกี่เท่าของพลังชีวิตเต็ม
+On a trip you and your companion slowly heal. : ระหว่างออกหาของ คุณกับเพื่อนร่วมทางจะค่อยๆ ฟื้นพลังชีวิต
+Ask to follow, trade : ชวนไปด้วย / แลกเปลี่ยน
+Hold it next to somebody in the shelter to ask them along, on a trip to trade. : กดค้างใกล้คนในที่หลบภัยเพื่อชวนไปด้วย หรือตอนออกหาของเพื่อแลกเปลี่ยน
+Hold it next to your companion when they are down. : กดค้างใกล้เพื่อนร่วมทางที่ล้มอยู่
+
+# Asking somebody to come along
+Follower : เพื่อนร่วมทาง
+{0} is your follower. : {0} เป็นเพื่อนร่วมทางของคุณ
+Should {0} stay at home instead? : จะให้ {0} อยู่ที่หลบภัยแทนไหม?
+Stay home : ให้อยู่ที่นี่
+Come with me : ไปด้วยกัน
+Do you want {0} to be your follower on this scavenging trip? : จะชวน {0} ออกไปหาของด้วยกันไหม?
+{0} stays at home then. : {0} จะอยู่ที่หลบภัยแทน
+{0} stops the current job. : {0} จะหยุดงานที่ทำอยู่
+The host picks the follower. : โฮสต์เป็นคนเลือกเพื่อนร่วมทาง
+The other player plays {0}. : ผู้เล่นอีกคนกำลังเล่นเป็น {0}
+{0} goes on their own trip. : {0} จะออกไปหาของที่อื่น
+
+# When somebody dies
+{0} died : {0} ตายแล้ว
+{0} is dead. : {0} ตายแล้ว
+Go on without {0}, or restart this phase? : จะเล่นต่อโดยไม่มี {0} หรือเริ่มช่วงนี้ใหม่?
+Continue : เล่นต่อ
+Restart : เริ่มใหม่
+
+# Orders: the words at the mouse
+Help them up : ช่วยพยุงขึ้น
+Kill it quietly : ลอบฆ่า
+Attack : โจมตี
+Search this : ค้นตรงนี้
+Hide here : ซ่อนตรงนี้
+Wait here : รอตรงนี้
+Come back : กลับมา
+Treat me : รักษาให้หน่อย
+Treat them : รักษาเพื่อน
+Nothing left : ไม่เหลืออะไรแล้ว
+Can't get there : ไปตรงนั้นไม่ได้
+Not on their list : ไม่ใช่ของที่ให้เก็บ
+Nothing in it : ไม่มีอะไรเลย
+The bag is full : กระเป๋าเต็ม
+Nothing on their list : ไม่มีของที่ให้เก็บ
+{0}. The bag is full : {0} กระเป๋าเต็มแล้ว
+{0} and more : {0} และอื่นๆ
+Locked. They need: {0} : ล็อกอยู่ ต้องใช้: {0}
+It is locked : ล็อกอยู่
+No medicine or food for that : ไม่มียาหรืออาหารที่ใช้ได้
+Used: {0} : ใช้ {0} แล้ว
+{0} is down. Stand next to them and hold {1} to help. : {0} ล้มแล้ว! ไปยืนข้างๆ แล้วกด {1} ค้างไว้เพื่อช่วย
+The friend is not here. : เพื่อนร่วมทางไม่ได้อยู่ที่นี่
+The friend is too far away. : เพื่อนร่วมทางอยู่ไกลเกินไป
+Not while the friend fights. : ตอนนี้กำลังต่อสู้อยู่
+Not while a zombie holds the friend. : ซอมบี้กำลังจับตัวอยู่
+Friend : เพื่อน
+Food : อาหาร
+Medical : การแพทย์
+Weapons : อาวุธ
+Firearms : อาวุธปืน
+Crafting Components : ส่วนประกอบการประดิษฐ์
+Base Resources : ทรัพยากรพื้นฐาน
+Scavenging Tools : อุปกรณ์หาของ
+Consumables : ของใช้
+Valuables : ของมีค่า
+Miscellaneous : อื่นๆ
+
+# The settings popup (F10) and what both mods show
+Settings : การตั้งค่า
+Coop : Co-op
+Companion : เพื่อนร่วมทาง
+F10 or Esc: close : F10 หรือ Esc: ปิด
+Default values : ค่าเริ่มต้น
+Close : ปิด
+On : เปิด
+Off : ปิด
+Yes : ใช่
+No : ไม่
+All : ทั้งหมด
+Press a key : กดปุ่มใหม่
+Press the new key. Esc keeps the old one. : กดปุ่มใหม่ที่ต้องการ หรือกด Esc เพื่อใช้ปุ่มเดิม
+{0} is already used for: {1} : ปุ่ม {0} ใช้อยู่แล้วกับ: {1}
+The game uses {0} too ({1}). : เกมก็ใช้ปุ่ม {0} อยู่เหมือนกัน ({1})
+{0} can't use it now. : ตอนนี้ {0} ใช้ไม่ได้
+{0} has no use for it now. : ตอนนี้ {0} ยังไม่จำเป็นต้องใช้
+{0} has full health. : {0} พลังชีวิตเต็มแล้ว
+{0} is healing already. : {0} กำลังฟื้นตัวอยู่แล้ว
+{0} is not hungry. : {0} ยังไม่หิว
+You have no healing kit. : คุณไม่มีชุดปฐมพยาบาล
+Keys : ปุ่มกด
+Healing on a trip : การรักษาตัวระหว่างออกหาของ
+When somebody goes down : เมื่อมีคนล้ม
+Lost per second : ลดลงต่อวินาที
+How fast the temporary health runs out. : พลังชีวิตชั่วคราวลดลงเร็วแค่ไหน
+Seconds to help up : เวลาพยุงขึ้น (วินาที)
+How long it takes to help somebody up. : ใช้เวลานานแค่ไหนในการพยุงคนที่ล้มให้ลุกขึ้น
+Health after help, least : พลังชีวิตหลังลุก ต่ำสุด
+Who gets up again has at least this much of the full health. : คนที่ลุกขึ้นมาจะมีพลังชีวิตอย่างน้อยเท่านี้ของพลังชีวิตเต็ม
+Health after help, most : พลังชีวิตหลังลุก สูงสุด
+Who gets up again has at most this much of the full health. : คนที่ลุกขึ้นมาจะมีพลังชีวิตไม่เกินเท่านี้ของพลังชีวิตเต็ม
+Seconds to use an item : เวลาใช้ไอเทม (วินาที)
+How long the key has to be held to use medicine or food. : ต้องกดปุ่มค้างนานแค่ไหนเพื่อใช้ยาหรืออาหาร
+Health from the best food : พลังชีวิตจากอาหารที่ดีที่สุด
+Food heals 1 health per second. Less filling food gives less. : อาหารฟื้นพลังชีวิต 1 หน่วยต่อวินาที อาหารที่อิ่มน้อยก็ฟื้นได้น้อย
+Slow healing: seconds for 1 health : ฟื้นช้าๆ: วินาทีต่อ 1 พลังชีวิต
+Slow healing: health for 1 hunger : ฟื้นช้าๆ: พลังชีวิตต่อ 1 ความหิว
+How much slow healing one point of the hunger bar pays for. : แถบความหิว 1 ช่อง แลกกับการฟื้นพลังชีวิตได้เท่าไร
+Slow healing stops at hunger : หยุดฟื้นเมื่อความหิวเหลือ
+Below this nobody heals by themselves, so you don't come home starving. : ต่ำกว่านี้จะไม่ฟื้นเอง จะได้ไม่กลับบ้านแบบอดอยาก
+Help up : พยุงขึ้น
+Use medicine or food : ใช้ยาหรืออาหาร
+Hold it to use what is in the third box. : กดค้างเพื่อใช้ของในช่องที่สาม
+Food heals 1 health per second. : อาหารฟื้นพลังชีวิต 1 หน่วยต่อวินาที
+Less filling food gives less. : อาหารที่อิ่มน้อยก็ฟื้นได้น้อย
+
+# What the companion says. The lines are divided by | and one of them is picked by chance, as many as you like.
+# [Waiting] is for everybody. [Waiting, man] and [Waiting, woman] are only for men or women.
+# Here every survivor also has a way to talk: tough man, polite man, joker, older man, tough woman, gentle woman, lively woman, older woman.
+# You need only one line for each situation. The most exact one counts.
+
+# Waiting (English: Wait... | Not yet. | It's turning. | Almost...)
+[Waiting, tough man] : ใจเย็น รอก่อน | ยังไม่ใช่ตอนนี้ | รอมันหันหลัง
+[Waiting, polite man] : รอแป๊บนะครับ | ยังไม่ได้ครับ | รอมันหันก่อน
+[Waiting, joker] : จุ๊ๆ อย่าเพิ่ง | ใจร่มๆ | หันสิจ๊ะพี่
+[Waiting, older man] : ใจเย็นไอ้หนู | ช้าๆ ได้พร้า | รอจังหวะก่อน
+[Waiting, tough woman] : รอก่อน อย่าใจร้อน | ยังไม่ใช่ตอนนี้ | ให้มันหันก่อน
+[Waiting, gentle woman] : รอแป๊บนึงนะคะ | ยังก่อนค่ะ | รอให้มันหันนะ
+[Waiting, lively woman] : จุ๊ๆ แป๊บนึง | อย่าเพิ่งน้า | หันไปสิ หันไป
+[Waiting, older woman] : ใจเย็นๆ จ้ะ | รอก่อนนะลูก | ยังก่อนจ้ะ
+
+# GoingIn (English: Now! | Going in. | My turn.)
+[GoingIn, tough man] : ลุย! | ข้าจัดการเอง | เอาล่ะ ไป!
+[GoingIn, polite man] : ผมไปเอง | ไปละนะครับ | ตอนนี้แหละ
+[GoingIn, joker] : พระเอกมาแล้ว! | ขอโชว์หน่อย | ลุยโลด!
+[GoingIn, older man] : ลุงจัดเอง | ดูลุงไว้ | ได้เวลาแล้ว
+[GoingIn, tough woman] : ฉันจัดการเอง | หลีกไป | ได้เวลาแล้ว
+[GoingIn, gentle woman] : ฉันไปเองค่ะ | ตอนนี้แหละ | ขอให้สำเร็จนะ
+[GoingIn, lively woman] : ถึงตาฉันแล้ว! | ไปล่ะนะ! | ดูฝีมือหน่อย
+[GoingIn, older woman] : ป้าเอง | ป้าไปละนะ | ขอป้าหน่อย
+
+# KillDone (English: Got it. | It's down. | Done. | Clear.)
+[KillDone, tough man] : เสร็จโจร! | เรียบร้อย | ร่วงไปแล้ว
+[KillDone, polite man] : เรียบร้อยครับ | ปลอดภัยแล้ว | ขอโทษด้วยนะ
+[KillDone, joker] : จบข่าว! | เท่ระเบิด! | หลับฝันดีนะ
+[KillDone, older man] : ยังมีไฟอยู่โว้ย | หมูตู้ | เรียบร้อยโรงเรียนลุง
+[KillDone, tough woman] : จบไปหนึ่ง | ง่ายจะตาย | ไม่คณามือหรอก
+[KillDone, gentle woman] : เรียบร้อยแล้วค่ะ | ขอโทษนะ | หลับให้สบายนะ
+[KillDone, lively woman] : เจ๋งเป้ง! | สบายบรื๋อ | เก่งใช่ไหมล่ะ
+[KillDone, older woman] : ไปสู่สุคตินะ | เรียบร้อยจ้ะ | ป้าก็ทำได้นะ
+
+# Risky (English: Too risky. | Too many. | Not safe. | I can't.)
+[Risky, tough man] : เยอะไป ไม่ไหวว่ะ | เสี่ยงไป | อย่าเพิ่งเลย
+[Risky, polite man] : อันตรายไปครับ | ผมว่าอย่าเลย | มันเยอะไปครับ
+[Risky, joker] : ขอบาย | ตัวใครตัวมัน | ไม่เอา ยังไม่แก่
+[Risky, older man] : อย่าซ่าเลย | ลุงว่าไม่ดีแน่ | มันเยอะเกินไป
+[Risky, tough woman] : เยอะไป ไม่ไหวนะ | ไม่คุ้มเสี่ยง | ฉันไม่บ้าพอหรอก
+[Risky, gentle woman] : อย่าเลย อันตราย | ฉันกลัวจัง | เยอะเกินไปค่ะ
+[Risky, lively woman] : ไม่เอาด้วยหรอก | เยอะเว่อร์ | แบบนี้ไม่ไหวน้า
+[Risky, older woman] : อย่าเลยลูก | มันเยอะไปนะ | ป้าว่าไม่ดีหรอก
+
+# Seen (English: It saw me! | Oh no! | Run! | Fight!)
+[Seen, tough man] : ซวยแล้ว มันเห็น! | งานเข้าแล้ว! | มาเลย เข้ามา!
+[Seen, polite man] : มันเห็นผมแล้ว! | แย่แล้วครับ! | หนีก่อนครับ!
+[Seen, joker] : โกยเถอะโยม! | เผ่นดิ! | ความแตกแล้ว!
+[Seen, older man] : มันเห็นลุงแล้ว! | เอาวะ มาเลย! | บ๊ะ ซวยแล้ว!
+[Seen, tough woman] : มันเห็นฉันแล้ว! | เอาสิ เข้ามา! | ซวยละ!
+[Seen, gentle woman] : ว้าย มันเห็นแล้ว! | ทำไงดี! | หนีเร็วค่ะ!
+[Seen, lively woman] : กรี๊ด มันเห็นแล้ว! | เผ่นเร็ว! | ตายแล้ว ทำไงดี!
+[Seen, older woman] : ตายแล้ว มันเห็น! | คุณพระช่วย! | หนีเร็วลูก!
+
+# Hiding (English: Hiding. | Shh... | Stay low.)
+[Hiding, tough man] : หลบก่อน | เงียบไว้ | อย่าขยับ
+[Hiding, polite man] : หลบก่อนครับ | เบาๆ นะครับ | อย่าส่งเสียง
+[Hiding, joker] : ไม่มีใครอยู่นะ | เนียนๆ ไว้ | ล่องหนแป๊บ
+[Hiding, older man] : หมอบไว้ | เงียบๆ ไอ้หนู | อย่ากระดุกกระดิก
+[Hiding, tough woman] : หมอบลง | เงียบหน่อย | อย่าขยับนะ
+[Hiding, gentle woman] : หลบก่อนนะ | ชู่ เบาๆ ค่ะ | อย่าเสียงดังนะคะ
+[Hiding, lively woman] : ซ่อนแอบกัน | ชู่ว | เงียบๆ น้า
+[Hiding, older woman] : หลบก่อนลูก | เบาๆ นะจ๊ะ | อย่าส่งเสียงนะ
+
+# Searching (English: Let me look. | Searching. | What's here? | One moment.)
+[Searching, tough man] : ขอค้นหน่อย | ดูซิมีอะไร | แป๊บเดียว
+[Searching, polite man] : ขอดูหน่อยนะ | มีอะไรบ้างนะ | สักครู่ครับ
+[Searching, joker] : มีสมบัติไหมน้า | ขอส่องหน่อย | เปิดกรุ!
+[Searching, older man] : ขอลุงดูหน่อย | แว่นอยู่ไหนนะ | มีอะไรบ้างหว่า
+[Searching, tough woman] : ขอฉันดูหน่อย | มีอะไรบ้างล่ะ | เดี๋ยวเดียว
+[Searching, gentle woman] : ขอดูหน่อยนะคะ | มีอะไรบ้างน้า | แป๊บนึงนะ
+[Searching, lively woman] : มีอะไรน้า | ขอรื้อหน่อย | ลุ้นๆ
+[Searching, older woman] : ขอป้าดูหน่อย | มีอะไรบ้างน้อ | เดี๋ยวนะลูก
+
+# Found (English: Found some! | Nice. | Good stuff.)
+[Found, tough man] : ของดีนี่หว่า | เจอแล้ว | ใช้ได้เลย
+[Found, polite man] : เจอของแล้วครับ | ได้ใช้แน่ๆ | โชคดีจัง
+[Found, joker] : แจ่มแมว! | จ๊าบ! | รวยแล้ว!
+[Found, older man] : เข้าท่าๆ | ของดีซะด้วย | ลาภลอยแท้ๆ
+[Found, tough woman] : ของดีนี่ | ฉันขอนะ | แบบนี้สิค่อยคุ้ม
+[Found, gentle woman] : เจอของด้วยล่ะ | ดีใจจัง | มีของดีด้วยค่ะ
+[Found, lively woman] : กิ๊บเก๋! | ว้าว ของดี! | เจอแล้วจ้า
+[Found, older woman] : มีของดีด้วยจ้ะ | ได้ใช้แน่ๆ | บุญของเราแท้ๆ
+
+# Empty (English: Nothing. | Empty. | No luck.)
+[Empty, tough man] : ว่างเปล่าว่ะ | ไม่มีอะไรเลย | เสียเที่ยว
+[Empty, polite man] : ไม่มีเลยครับ | ว่างเปล่าครับ | ไม่เจออะไรเลย
+[Empty, joker] : แห้วเลย | กินแห้วอีกแล้ว | มีแต่ฝุ่น
+[Empty, older man] : ไม่มีสักอย่าง | เปล่าประโยชน์ | โดนกวาดไปหมด
+[Empty, tough woman] : ไม่มีอะไรเลย | เสียเวลาชะมัด | มีคนเอาไปแล้ว
+[Empty, gentle woman] : ไม่มีเลยค่ะ | ว่างเปล่าเลย | เสียดายจัง
+[Empty, lively woman] : แห้วเลยอ่ะ | ไม่มีอ่ะ | เซ็งเลย
+[Empty, older woman] : ไม่มีเลยลูก | ว่างเปล่าจ้ะ | เสียดายจริง
+
+# Full (English: Bag is full. | No space. | Too heavy.)
+[Full, tough man] : เต็มแล้วว่ะ | ใส่ไม่ลงแล้ว | หนักชะมัด
+[Full, polite man] : กระเป๋าเต็มแล้ว | ใส่ไม่ได้แล้วครับ | หนักไปแล้วครับ
+[Full, joker] : กระเป๋าจะแตก | พอแล้ว หลังหัก | แบกไม่ไหวแล้ว
+[Full, older man] : หลังลุงจะหัก | เต็มแล้วไอ้หนู | ยัดไม่ลงแล้ว
+[Full, tough woman] : เต็มแล้ว | ฉันไม่ใช่รถขนของนะ | ใส่ไม่ลงแล้ว
+[Full, gentle woman] : กระเป๋าเต็มแล้วค่ะ | ใส่ไม่ได้แล้ว | หนักจังเลย
+[Full, lively woman] : เต็มแล้วจ้า | ยัดไม่ลงแล้วอ่ะ | หนักอ่ะ
+[Full, older woman] : ป้าแบกไม่ไหวแล้ว | เต็มแล้วจ้ะ | หนักเหลือเกิน
+
+# Locked (English: It's locked. | Need a tool. | Can't open it.)
+[Locked, tough man] : ล็อกอยู่ว่ะ | ต้องมีเครื่องมือ | เปิดไม่ออก
+[Locked, polite man] : มันล็อกครับ | ผมเปิดไม่ได้ | ต้องใช้เครื่องมือ
+[Locked, joker] : งกจัง ล็อกด้วย | ใครเอากุญแจไป | เปิดไม่ออกแฮะ
+[Locked, older man] : ล็อกแน่นเชียว | ต้องหาอะไรมางัด | ลุงเปิดไม่ออก
+[Locked, tough woman] : ล็อกอยู่ | หาอะไรมางัดซิ | น่ารำคาญ เปิดไม่ออก
+[Locked, gentle woman] : มันล็อกอยู่ค่ะ | ฉันเปิดไม่ได้ | ต้องมีเครื่องมือนะ
+[Locked, lively woman] : ล็อกอ่ะ | มีอะไรงัดไหม | เปิดไม่ออกอ่ะ
+[Locked, older woman] : มันล็อกจ้ะ | ป้าเปิดไม่ออก | ต้องหาอะไรงัดนะ
+
+# Treating (English: Hold still. | Let me help. | Almost done.)
+[Treating, tough man] : อยู่นิ่งๆ | ทนหน่อย | เดี๋ยวก็หาย
+[Treating, polite man] : อยู่นิ่งๆ นะครับ | ผมช่วยเอง | ใกล้เสร็จแล้ว
+[Treating, joker] : หมอมือหนึ่งมาแล้ว | ไม่เจ็บหรอก มั้ง | เดี๋ยวก็ซ่าได้
+[Treating, older man] : อยู่นิ่งๆ ลุงทำให้ | แผลแค่นี้เอง | อดทนไว้
+[Treating, tough woman] : นิ่งๆ สิ | อย่าร้อง แป๊บเดียว | ฉันทำให้เอง
+[Treating, gentle woman] : อยู่นิ่งๆ นะคะ | เจ็บนิดเดียวนะ | ใกล้เสร็จแล้วค่ะ
+[Treating, lively woman] : นิ่งๆ นะ | เพี้ยง หายนะ | แป๊บเดียวจ้า
+[Treating, older woman] : นิ่งๆ นะลูก | ป้าทำแผลให้ | เดี๋ยวก็หายจ้ะ
+
+# NoMedicine (English: No medicine. | I have nothing. | Sorry, none left.)
+[NoMedicine, tough man] : ไม่มียาว่ะ | ยาหมดแล้ว | ไม่เหลืออะไรเลย
+[NoMedicine, polite man] : ผมไม่มียาครับ | ยาหมดแล้วครับ | ขอโทษ ไม่มีเลย
+[NoMedicine, joker] : มีแต่กำลังใจ | ยาเกลี้ยงแล้ว | เป่าให้แทนได้ไหม
+[NoMedicine, older man] : ยาลุงหมดแล้ว | ไม่มีติดตัวเลย | ต้องไปหายาก่อน
+[NoMedicine, tough woman] : ฉันไม่มียา | ยาหมดแล้ว | ไม่เหลือเลย
+[NoMedicine, gentle woman] : ฉันไม่มียาค่ะ | ยาหมดแล้ว | ขอโทษนะ ไม่มีเลย
+[NoMedicine, lively woman] : ไม่มียาอ่ะ | หมดเกลี้ยงเลย | แย่จัง ไม่มีเลย
+[NoMedicine, older woman] : ป้าไม่มียาเลย | ยาหมดแล้วลูก | ไม่เหลือเลยจ้ะ
+
+# Hurt (English: That hurts. | I'm hurt. | Need medicine.)
+[Hurt, tough man] : เจ็บชะมัด | โดนเข้าแล้ว | แค่นี้ไม่ตายหรอก
+[Hurt, polite man] : ผมเจ็บครับ | โอ๊ย เจ็บ | ขอยาหน่อยครับ
+[Hurt, joker] : โอ๊ย เสียหล่อหมด | เจ็บจริงนะเนี่ย | ขอยาด่วน
+[Hurt, older man] : โอย เจ็บ | สังขารไม่ให้แล้ว | ขอยาลุงหน่อย
+[Hurt, tough woman] : เจ็บเป็นบ้า | แค่ถลอกน่า | ขอยาฉันหน่อย
+[Hurt, gentle woman] : โอ๊ย เจ็บจัง | ฉันเจ็บค่ะ | ขอยาหน่อยนะคะ
+[Hurt, lively woman] : โอ๊ย เจ็บอ่ะ | เจ็บจะแย่แล้ว | ขอยาหน่อยน้า
+[Hurt, older woman] : โอย ป้าเจ็บ | เจ็บเหลือเกิน | ขอยาป้าหน่อย
+
+# Down (English: Help me! | I'm down! | Over here!)
+[Down, tough man] : เฮ้ย ช่วยหน่อย! | ลุกไม่ไหวว่ะ! | ทางนี้!
+[Down, polite man] : ช่วยผมด้วย! | ผมลุกไม่ไหว! | ทางนี้ครับ!
+[Down, joker] : ม่องแน่ ช่วยที! | ยังไม่อยากตาย! | พระเอกล้มแล้ว!
+[Down, older man] : ช่วยลุงด้วย! | ลุงลุกไม่ไหว! | มาทางนี้เร็ว!
+[Down, tough woman] : ช่วยฉันที! | ฉันลุกไม่ไหว! | ทางนี้ เร็วเข้า!
+[Down, gentle woman] : ช่วยด้วยค่ะ! | ฉันลุกไม่ไหว! | อย่าทิ้งฉันนะ!
+[Down, lively woman] : ช่วยด้วย! | ลุกไม่ไหวแล้ว! | อยู่ทางนี้!
+[Down, older woman] : ช่วยป้าด้วย! | ป้าลุกไม่ไหว! | ป้าอยู่นี่!
+
+# HelpingUp (English: Get up! | I got you. | Hold on!)
+[HelpingUp, tough man] : ลุกขึ้นมา! | จับมือไว้! | ยังตายไม่ได้นะ!
+[HelpingUp, polite man] : ลุกไหวไหมครับ | ผมช่วยแล้ว! | อดทนนะครับ!
+[HelpingUp, joker] : ตื่นๆ เช้าแล้ว! | ลุกเร็วเพื่อน! | อย่าเพิ่งม่อง!
+[HelpingUp, older man] : ลุกขึ้น ไอ้เสือ! | ลุงอยู่นี่แล้ว! | ฮึบ ลุกเลย!
+[HelpingUp, tough woman] : ลุกสิ อย่ายอมแพ้! | จับมือฉันไว้! | ห้ามตายนะ!
+[HelpingUp, gentle woman] : ลุกไหวไหมคะ | ฉันอยู่นี่แล้ว! | อดทนนะคะ!
+[HelpingUp, lively woman] : ลุกเร็ว! | มาแล้วๆ! | ห้ามตายนะ!
+[HelpingUp, older woman] : ลุกนะลูก! | ป้ามาแล้ว! | แข็งใจไว้!
+
+# Coming (English: Coming! | On my way. | OK.)
+[Coming, tough man] : กำลังไป | เออ ไปแล้ว | รอเดี๋ยว
+[Coming, polite man] : ไปแล้วครับ | กำลังไปครับ | ครับผม
+[Coming, joker] : มาแล้วจ้า | ติดจรวดไปเลย | จัดให้
+[Coming, older man] : เออๆ ไปแล้ว | รอคนแก่ด้วย | กำลังเดินไป
+[Coming, tough woman] : รู้แล้ว ไปเดี๋ยวนี้ | กำลังไป | ไม่ต้องเร่งน่า
+[Coming, gentle woman] : ไปแล้วค่ะ | รอด้วยนะ | กำลังไปค่ะ
+[Coming, lively woman] : มาแล้วจ้า | รอด้วย! | ไปเดี๋ยวนี้แหละ
+[Coming, older woman] : ไปแล้วจ้ะ | รอป้าด้วย | จ้ะๆ กำลังไป
+
+# Staying (English: I'll wait. | OK, here. | Staying.)
+[Staying, tough man] : เฝ้าตรงนี้เอง | ได้ รออยู่นี่ | ไปเถอะ
+[Staying, polite man] : ผมรอตรงนี้ | ได้ครับ | รีบกลับมานะครับ
+[Staying, joker] : นั่งชิลรอนะ | อย่าลืมกันล่ะ | โอเคซิกาแรต
+[Staying, older man] : ลุงเฝ้าเอง | ได้ๆ รอตรงนี้ | ดีเลย ได้พัก
+[Staying, tough woman] : ฉันรอตรงนี้ | ก็ได้ | อย่านานล่ะ
+[Staying, gentle woman] : ฉันรอตรงนี้นะ | ได้ค่ะ | รีบกลับมานะคะ
+[Staying, lively woman] : รออยู่นี่นะ | โอเคจ้า | อย่าทิ้งกันนะ
+[Staying, older woman] : ป้ารอตรงนี้นะ | ได้จ้ะ | ระวังตัวนะลูก

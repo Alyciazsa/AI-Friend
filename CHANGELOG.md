@@ -1,0 +1,25 @@
+# Changelog
+
+## 1.0.1 (29 December 2026)
+
+With Dead Together both PCs need this version. In the game it calls itself 1.0.1-b.
+
+**Fixed**
+- Zombies that would not die: after a trip with a follower, hits on some zombies could do nothing when you went out alone. Every hit counts again.
+- Your follower got stuck at the end of some stairs.
+- Your follower hung on an edge until its stamina ran out, fell and died. It now drops down when that is safe, or pulls itself up.
+- Your follower climbed out of a high window and back in, over and over.
+- Your follower stood up next to zombies while you were sneaking.
+- On a trip your follower played a slow walk while it moved at your speed. It now uses the same walk as you.
+
+**Better quiet kills behind a door**
+- When your follower peeks through a door, you see into the room as well, like when you look yourself. The camera comes back as soon as you move.
+- It peeks once and no longer steps back from the door before it opens it.
+- It goes in the moment the zombie turns its back, and opening the door takes 0.6 seconds.
+
+**Also fixed**
+- From the second trip on, the sign over somebody who is down could show a white box instead of the first aid kit.
+
+## 1.0.0 (28 December 2026)
+
+First version on Nexus Mods.

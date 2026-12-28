@@ -1,0 +1,142 @@
+using System;
+using System.Collections.Generic;
+using Il2CppDRS.AI.Public;
+using Il2CppDRS.Game.AI.Pathfinding;
+using Il2CppDRS.Game.Character;
+using Il2CppDRS.Database.Pathfinding;
+using Il2CppDRS.Pathfinding.Web;
+using UnityEngine;
+
+namespace ITDFriend
+{
+    /// Stairs, ladders, ledges, windows and doors are "special places" for the game's path system: it presses the keys there itself and only gives back control when it is over.
+    /// Seen in play (28 December): it never got over, the follower stood at the foot of the stairs until a finishing move broke it off. So whoever stands still in such a place is taken out of it.
+    static unsafe partial class Friend
+    {
+        const float HangsAfter = 3f;
+        static Vector3 hangsAt; static float hangsSince; static int hangsTries;
+
+        static string PlaceText(IPathfindingTraversalHandler t)
+        {
+            var h = t.TryCast<PathfindingTraversalHandler>(); var v = t.SpecialTraversalVolume?.TryCast<Component>();
+            return $"{(v == null ? "no place" : v.name + " " + ITDShared.Tools.Kind(v) + " " + At(v.transform.position))}, path {t.CurrentState}{(h == null ? "" : $" waits={h.m_awaitSpecialTraversalVolumeUse} stopping={h.m_isStoppingTraversal} tree={(h.m_activeBtRunner == null ? "none" : "runs")}")}, {StateName()} keys={Held()} axis={*(float*)Keys:0.0} at {At(root.CharacterTransform.position)}";
+        }
+
+        static float walkTried = -9f, laneX, laneUntil, laneSide = 1f; const float laneFor = 3.8f; static Vector3[] lanes = Array.Empty<Vector3>();
+
+        /// Every decision. Wants to go somewhere and does not move for some seconds: out of it, and find the way again from here. True: this decides.
+        /// Measured on Fire Station No.8: stairs are 1.5 to 2 m further back than the floor. Whoever is back there and has run a little past the first step finds no key to press: the walker looks at the place in front, is already level with it and stands still for good.
+        static bool WatchPlace(Vector3 here, float now, string state)
+        {
+            if (now < laneUntil && !fighting && hers == null)
+            {
+                if (Mathf.Abs(here.z) < .3f) { laneUntil = 0f; Keys[Front] = 0; hangsTries = 0; } // back in front, the usual way works again
+                else if (state.Contains("StairsExit")) { StopWalking(); Keys[Front] = 0; why = "gets off the stairs"; return true; }
+                else
+                {
+                    // the spot where the way out is taken is a hand wide and not where the net has its point: to the point, then a step to each side of it, the key again and again
+                    float past = laneFor - (laneUntil - now), off = laneX + (past < 1.4f ? 0f : past < 2.6f ? laneSide * .5f : laneSide * -.4f) - here.x; StopWalking(); Keys[Sneak] = (byte)(now - sneakSeen < 1f ? 1 : 0);
+                    if (Mathf.Abs(off) > .08f) holdAxis = Mathf.Sign(off) * (Mathf.Abs(off) < 1f ? .4f : .8f); Keys[Back] = 0; Keys[Front] = (byte)(Mathf.Abs(laneX - here.x) < 1f && Keys[Front] == 0 ? 1 : 0); why = "gets off the stairs"; return true;
+                }
+            }
+            else if (laneUntil > 0f) { laneUntil = 0f; Keys[Front] = 0; }
+            var t = ai?.m_pathfindingSystem?.TraversalHandler; var h = t?.TryCast<PathfindingTraversalHandler>();
+            if (h == null || fighting || hers != null || LeapNow || !walking || now - walkTried > .5f || state.Contains("Interacting")) { hangsSince = 0f; return false; }
+            if (hangsSince == 0f || (here - hangsAt).sqrMagnitude > .01f) { if ((here - hangsAt).sqrMagnitude > 1f) hangsTries = 0; hangsAt = here; hangsSince = now; return false; }
+            if (now - hangsSince < (hangsTries == 0 && Mathf.Abs(here.z) > .5f ? 1f : HangsAfter)) return false;
+            FriendMod.Log.Msg($"Stuck, goes on by itself ({++hangsTries}): {PlaceText(t)}"); hangsSince = now;
+            FreeWalker(t, h, hangsTries);
+            if (Mathf.Abs(here.z) > .5f && hangsTries < 4)
+            {
+                var near = new List<float>(); foreach (var l in lanes) if (Mathf.Abs(l.y - here.y) < 1f && Mathf.Abs(l.x - here.x) < 4f) near.Add(l.x);
+                near.Sort((a, b) => Mathf.Abs(a - here.x).CompareTo(Mathf.Abs(b - here.x))); if (near.Count > 0) { laneX = near[Mathf.Min(hangsTries - 1, near.Count - 1)]; laneUntil = now + laneFor; laneSide = here.x < laneX ? -1f : 1f; hangsSince = now + laneFor; }
+            }
+            return false;
+        }
+        static void FreeWalker(IPathfindingTraversalHandler t, PathfindingTraversalHandler h, int step)
+        {
+            Keys[Front] = Keys[Back] = Keys[Sprint] = Keys[JumpKey] = Keys[ClimbUp] = 0; StopWalking();
+            if (step >= 1) { h.m_awaitSpecialTraversalVolumeUse = false; h.StopSpecialTraversal(); }
+            if (step >= 2 || t.CurrentState == PathfindingTraversalState.SpecialTraversal) h.OnTraversalFinish();
+            var you = Boss; if (step < 4 || you == null) return;
+            // nothing helped: next to you, as after a fall out of the map
+            string yours = Moves(you); if (!yours.Contains("Grounded") || Moves(root).Contains("Climbing")) return;
+            hangsTries = 0; root.Motor.BaseVelocity = Vector3.zero; root.Motor.SetPosition(you.CharacterTransform.position + new Vector3(0f, .05f, 0f), true); FriendMod.Log.Msg("Could not get out of it, now next to you.");
+        }
+
+
+        // ---------- standing up while you sneak ----------
+
+        const float StandNear = 12f, StandDeep = 4f;
+        static float stayedLow;
+
+        /// Seen in play (28 December): the follower could not go on for a second while sneaking, stood up to climb over whatever it was, and everybody heard it.
+        /// So with somebody around who has not noticed us yet it stays down and waits.
+        static bool MayStand(Vector3 here)
+        {
+            foreach (var (r, e) in Enemies())
+            {
+                var p = r.CharacterTransform.position; if (Awake(e) || Mathf.Abs(p.x - here.x) > StandNear || Mathf.Abs(p.y - here.y) > StandDeep) continue;
+                if (Time.time - stayedLow > 10f) { stayedLow = Time.time; FriendMod.Log.Msg($"Can't go on at {At(here)}, stays down: somebody is {Mathf.Abs(p.x - here.x):0} m away."); }
+                return false;
+            }
+            return true;
+        }
+
+        // ---------- ways that end in a bad fall ----------
+
+        const float DropMost = 4.5f;
+        static PathfindingConnection[] deepLinks = Array.Empty<PathfindingConnection>(); static APathfindingTraversalFlags[] deepWas; static TraversalFlagsAsset nobody;
+
+        /// The game's net leads out of a window and lets go, 6 m and more on some maps, whoever does it lies on the ground after it. The follower finds its way as if these links were not there; everybody else keeps them.
+        static void FindDeep()
+        {
+            var l = new List<PathfindingConnection>(); var back = new List<Vector3>();
+            foreach (var x in All<PathfindingWebInstance>())
+                if (x.gameObject.scene.IsValid() && x.m_webAsset is { } w)
+                    foreach (var c in w.m_connections) if (c?.m_traversableBy?.TryCast<TraversalFlagsAsset>() is { } g && (int)g.m_flags == 64 && c.m_fromNode != null && Mathf.Abs(c.m_fromNode.m_position.z) > .5f) back.Add(c.m_fromNode.m_position);
+            foreach (var x in All<PathfindingWebInstance>())
+                if (x.gameObject.scene.IsValid() && x.m_webAsset is { } w)
+                    foreach (var c in w.m_connections) if (c != null && c.m_fromNode != null && c.m_toNode != null && c.m_hasSpecialTraversalVolumes && c.m_fromNode.m_position.y - c.m_toNode.m_position.y > DropMost
+                        && c.m_traversableBy?.TryCast<TraversalFlagsAsset>() is { } f && (int)f.m_flags != -1 && ((int)f.m_flags & 28) != 0) l.Add(c);
+            lanes = back.ToArray(); laneUntil = 0f; deepLinks = l.ToArray(); deepWas = new APathfindingTraversalFlags[l.Count];
+            if (nobody == null) { nobody = ScriptableObject.CreateInstance<TraversalFlagsAsset>(); nobody.m_flags = 0; nobody.hideFlags = HideFlags.HideAndDontSave; }
+        }
+        static void CloseDeep(bool on)
+        {
+            for (int i = 0; i < deepLinks.Length; i++)
+            {
+                var c = deepLinks[i]; if (c == null) continue;
+                if (on) { deepWas[i] = c.m_traversableFlagsRuntime; c.m_traversableFlagsRuntime = nobody; } else c.m_traversableFlagsRuntime = deepWas[i];
+            }
+        }
+
+        // ---------- hanging on an edge ----------
+
+        const float HangMost = 8f, DropSafe = 3.2f;
+        static float edgeSince; static bool edgeUp;
+        static bool HangsOn(string state) => state.Contains("LedgeHang") || state.Contains("LedgeClimbing") || state.Contains("WindowHang");
+
+        /// Seen in play (28 December): you let yourself down over an edge and climb up again, the follower did the first and not the second, hung there until the breath was gone and fell.
+        /// So while you hang, the follower above waits. And whoever hangs pulls up when you are up there, when it is too deep to let go, or after some seconds. True: this decides.
+        static bool WatchEdge(Vector3 my, Vector3 you, CharacterRoot me, string state, float now)
+        {
+            if (HangsOn(state))
+            {
+                if (edgeSince == 0f) { edgeSince = now; edgeUp = false; }
+                if (now - edgeSince < .8f) return false;
+                if (!edgeUp)
+                {
+                    bool deep = !Physics.Raycast(new Vector3(my.x, my.y, 0f), Vector3.down, DropSafe, ~0, QueryTriggerInteraction.Ignore), above = you.y > my.y - .3f && you.y < my.y + 4f && Mathf.Abs(you.x - my.x) < 4f && !HangsOn(Moves(me));
+                    if (!above && !deep && now - edgeSince < HangMost) return false;
+                    edgeUp = true; FriendMod.Log.Msg($"Hangs at {At(my)}, pulls up: {(above ? "you are up there" : deep ? "too deep to let go" : "long enough")}.");
+                }
+                StopWalking(); Keys[Front] = Keys[Back] = Keys[Sneak] = Keys[JumpKey] = 0; holdUp = true; why = "pulls up"; return true;
+            }
+            edgeSince = 0f; edgeUp = false;
+            if (order != Order.Follow || fighting || !HangsOn(Moves(me)) || my.y < you.y - .3f || Mathf.Abs(my.x - you.x) > 3.5f || my.y - you.y > 3f || LeapNow) return false;
+            if (ai.m_pathfindingSystem.TraversalHandler.CurrentState == PathfindingTraversalState.SpecialTraversal) return false;
+            StopWalking(); why = "waits at the edge"; return true;
+        }
+    }
+}
