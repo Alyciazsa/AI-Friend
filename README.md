@@ -84,3 +84,7 @@ This repository has no files of the game. The test tools are not part of it.
 - A bug? Copy `MelonLoader\Latest.log` before you start the game again, and write which map it was and what you did
 
 A fan-made mod, not made or supported by PikPok.
+
+## License
+
+[MIT](LICENSE) for the code of this mod. The game, its name and the pictures of it in the banner belong to its makers.
