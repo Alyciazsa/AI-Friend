@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.2 (29 December 2026)
+
+With Dead Together both PCs need this version.
+
+**Fixed**
+- Your follower got stuck at a door with a zombie behind it that stands still. With the zombie's back to the door, your follower now goes in after a few seconds and kills it quietly.
+- When a zombie stands still and faces the door, your follower no longer waits there. It says that it is too risky and comes back to you.
+- Your follower stood up and ran the last steps to a quiet kill, and woke other zombies, even ones sleeping outside the playable area. It now stays crouched and does not run while a zombie nearby is asleep or has not noticed you, unless you are in danger.
+- Your follower searched the same box over and over and took nothing out of it. This could happen from the second trip on when you had not restarted the game.
+
 ## 1.0.1 (29 December 2026)
 
 With Dead Together both PCs need this version. In the game it calls itself 1.0.1-b.

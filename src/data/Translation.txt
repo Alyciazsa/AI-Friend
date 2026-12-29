@@ -334,3 +334,13 @@ Less filling food gives less. : อาหารที่อิ่มน้อย
 [Staying, gentle woman] : ฉันรอตรงนี้นะ | ได้ค่ะ | รีบกลับมานะคะ
 [Staying, lively woman] : รออยู่นี่นะ | โอเคจ้า | อย่าทิ้งกันนะ
 [Staying, older woman] : ป้ารอตรงนี้นะ | ได้จ้ะ | ระวังตัวนะลูก
+
+# Watched (English: Too risky. It's facing the door. | Too risky. It would see me.)
+[Watched, tough man] : เสี่ยงไป มันจ้องประตูอยู่ | มันจ้องอยู่ ไม่ไหวว่ะ
+[Watched, polite man] : เสี่ยงไปครับ มันจ้องประตูอยู่ | อันตรายครับ มันมองมาทางนี้
+[Watched, joker] : มันจ้องประตูอยู่ ขอบาย | เสี่ยงไป เดี๋ยวสบตากันพอดี
+[Watched, older man] : เสี่ยงไป มันจ้องประตูอยู่ | อย่าเลย มันมองมาทางนี้
+[Watched, tough woman] : มันจ้องประตูอยู่ ไม่คุ้มเสี่ยง | เสี่ยงไป มันเห็นแน่
+[Watched, gentle woman] : เสี่ยงไปค่ะ มันจ้องประตูอยู่ | อันตรายค่ะ มันมองมาทางนี้
+[Watched, lively woman] : เสี่ยงไปน้า มันจ้องประตูอยู่ | ไม่เอา มันมองมาทางนี้
+[Watched, older woman] : อย่าเลยลูก มันจ้องประตูอยู่ | เสี่ยงไปจ้ะ มันมองมาทางนี้

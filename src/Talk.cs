@@ -13,7 +13,7 @@ namespace ITDFriend
     /// What the follower says, in the game's own speech bubble. Zombies do not hear it. Each player sees it in their own language.
     static unsafe partial class Friend
     {
-        internal enum Talk : byte { Waiting, GoingIn, KillDone, Risky, Seen, Hiding, Searching, Found, Empty, Full, Locked, Treating, NoMedicine, Hurt, Down, HelpingUp, Coming, Staying }
+        internal enum Talk : byte { Waiting, GoingIn, KillDone, Risky, Seen, Hiding, Searching, Found, Empty, Full, Locked, Treating, NoMedicine, Hurt, Down, HelpingUp, Coming, Staying, Watched }
 
         static readonly Dictionary<Talk, string[]> English = new()
         {
@@ -35,6 +35,7 @@ namespace ITDFriend
             [Talk.HelpingUp] = new[] { "Get up!", "I got you.", "Hold on!" },
             [Talk.Coming] = new[] { "Coming!", "On my way.", "OK." },
             [Talk.Staying] = new[] { "I'll wait.", "OK, here.", "Staying." },
+            [Talk.Watched] = new[] { "Too risky. It's facing the door.", "Too risky. It would see me." }, // a zombie stands still and looks at the door
         };
 
         /// The lines for whoever speaks, in the language of this PC. A translation can have its own lines for every way to talk, for men and women, or the same for everybody. Who comes from another mod gets a way to talk by sex and age, as the game knows them.

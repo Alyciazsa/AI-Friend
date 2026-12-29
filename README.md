@@ -7,7 +7,7 @@ Works alone in single player, and with two players together with [Dead Together]
 
 | | |
 |---|---|
-| Version | 1.0.1, in the game 1.0.1-b ([changelog](CHANGELOG.md)) |
+| Version | 1.0.2 ([changelog](CHANGELOG.md)) |
 | Game version | 0.20.1 |
 | Download | [Nexus Mods](https://www.nexusmods.com/intothedeadourdarkestdays/mods/73) |
 | Mod loader | MelonLoader 0.7.5 with the .NET 6 Desktop Runtime x64 |
@@ -17,7 +17,7 @@ Works alone in single player, and with two players together with [Dead Together]
 - **In the shelter:** stand next to a survivor and hold T. They come along on the next trip and take weapons they are good at.
 - **They follow you** over stairs, ladders, ledges and gaps, and sneak when you sneak.
 - **They fight** back and finish zombies you knocked down. The gun comes out at 4 zombies or more.
-- **Quiet kills:** they wait until the zombie turns its back. Behind a shut door they peek first, and you see into the room with them.
+- **Quiet kills:** they wait until the zombie turns its back. Behind a shut door they peek first, and you see into the room with them. They stay low while somebody sleeps nearby.
 - **They search boxes**, close doors behind you, and trade with you.
 - **Going down:** at 0 health a survivor goes down first. You help them up, they help you up.
 - **Medicine and food** work on a trip, on you and on them.

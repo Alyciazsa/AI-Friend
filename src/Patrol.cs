@@ -28,6 +28,11 @@ namespace ITDFriend
             catch (Exception e) { FriendMod.Complain("Patrol: " + e.Message); return default; }
         }
 
+        /// Some never walk up and down, and the game can still have an old round written down for them. What counts is what they do: same place and same side for a while. A walker can stand at its wall for more than 5 seconds.
+        sealed class Still { internal float X, Side, Since; }
+        static readonly Dictionary<IntPtr, Still> stills = new(); const float StandsAfter = 8f;
+        static bool StandsStill(CharacterRoot r, float now) => !RoundOf(r).Walks || stills.TryGetValue(r.Pointer, out var s) && now - s.Since > StandsAfter;
+
         static readonly Dictionary<IntPtr, Ends> rounds = new(); static float roundsNext; static bool stepping;
 
         /// They walk until a wall or a shut door stops them, stand there for up to 2 seconds and walk back. Both ends are learnt by watching.
@@ -36,6 +41,8 @@ namespace ITDFriend
             if (now < roundsNext) return; roundsNext = now + .15f;
             foreach (var (r, e) in Enemies())
             {
+                float standsAt = r.CharacterTransform.position.x, looksTo = Facing(r); if (!stills.TryGetValue(r.Pointer, out var st)) stills[r.Pointer] = new Still { X = standsAt, Side = looksTo, Since = now };
+                else if (Mathf.Abs(st.X - standsAt) > .15f || st.Side != looksTo) { st.X = standsAt; st.Side = looksTo; st.Since = now; }
                 if (!InView(r)) { if (rounds.TryGetValue(r.Pointer, out var gone)) gone.Lost = true; continue; }
                 var w = RoundOf(r); if (!w.Walks) continue; if (!rounds.TryGetValue(r.Pointer, out var k)) { rounds[r.Pointer] = new Ends { Way = w.Way }; continue; }
                 if (k.Lost) { k.Lost = false; k.Way = w.Way; continue; } // it may have turned meanwhile, nobody saw where
@@ -117,12 +124,12 @@ namespace ITDFriend
                 float left = LooksAwayFor(who, p.x, side, now), gap = Mathf.Max(0f, behind - StabReach + .1f), path = float.IsNaN(there) ? 0f : Mathf.Abs(there - p.x), t = gap / (Creeps - Shuffles); if (t * Shuffles > path) t = (gap + path) / Creeps; if (door != null) t += DoorTakes;
                 bool turned = door != null && k != null && left > Turning && now - k.TurnedAt < 1f; // it has just turned its back: now is the most time there will ever be
                 bool go = turned || (left < 0f ? behind < (stepping ? 8f : 4f) || now - orderAt > 25f : t < left + (stepping ? .6f : 0f) || now - orderAt > 60f);
-                if (go && !stepping && gap > 1f) Speak(Talk.GoingIn, 10f); if (!go && door == null && left > 0f && gap < 2.5f && gap / 4f + .15f < left) { stepping = true; why = "dashes"; WalkTo(null, new Vector3(p.x - side * 1f, p.y, 0f), .15f, .3f, true, false); return; }
+                if (go && !stepping && gap > 1f) Speak(Talk.GoingIn, 10f); if (!go && door == null && left > 0f && gap < 2.5f && gap / 4f + .15f < left && !Hush(who)) { stepping = true; why = "dashes"; WalkTo(null, new Vector3(p.x - side * 1f, p.y, 0f), .15f, .3f, true, false); return; }
                 
                 if (door != null && now < enters) go = true; // the door is on its way
                 if (go) { if (door != null && now >= enters) enters = now + 4.5f; stepping = true; why = "sneaks up"; quietUntil = now + 2f; if (door != null && Pushes(door, my, now)) return; WalkTo(null, new Vector3(p.x - side * 1.15f, p.y, 0f), .15f, .3f, false, true); return; }
             }
-            else if (door == null && behind > -3.5f || noticed > 14f) { Give(Order.Attack); target = who; return; } // too late: strike first
+            else if (door == null && behind > -3.5f && !Hush(who) || noticed > 14f) { Give(Order.Attack); target = who; return; } // too late: strike first
             stepping = false; if (door != null) { enters = 0f; LeanOn(door, my); why = "looks through the door"; Speak(Talk.Waiting, 25f); return; }
             // It comes back this way: behind the door that led in, and shut it.
             if (behind <= 0f && WayOut(my, p.x, away) is { } exit)
@@ -165,7 +172,7 @@ namespace ITDFriend
         static Ahead Foresee(CharacterRoot r, float from, float now)
         {
             float x = r.CharacterTransform.position.x, side = Facing(r); var a = new Ahead { X = x, Side = side, Sees = Senses(r).Far, Stands = true }; if (AlertName(MindOf(r)).Contains("Dormant")) { a.Sees = -9f; return a; }
-            var w = RoundOf(r); if (!w.Walks) return a; a.Stands = false; rounds.TryGetValue(r.Pointer, out var k); a.Left = k?.End(false, x > from) ?? float.NaN; a.Right = k?.End(true, x < from) ?? float.NaN; // the worse of its last two turns
+            var w = RoundOf(r); if (StandsStill(r, now)) return a; a.Stands = false; rounds.TryGetValue(r.Pointer, out var k); a.Left = k?.End(false, x > from) ?? float.NaN; a.Right = k?.End(true, x < from) ?? float.NaN; // the worse of its last two turns
             if (float.IsNaN(a.Left)) a.Left = x - .5f; if (float.IsNaN(a.Right)) a.Right = x + .5f; a.Left = Mathf.Min(a.Left, x); a.Right = Mathf.Max(a.Right, x); // not known yet: it may turn at any moment
             if (w.Way != (side > 0f ? 1 : -1)) a.Rest = Mathf.Max(.05f, Turning - (now - (k?.TurnedAt ?? now))); return a;
         }
@@ -219,6 +226,7 @@ namespace ITDFriend
                 why = "goes in"; quietUntil = now + 2f; if (ShutBetween(my, p) is { } before && Pushes(before, my, now)) return; WalkTo(null, new Vector3(p.x + (sleeps ? from : -side) * 1.15f, p.y, 0f), .15f, .3f, false, true); return;
             }
             if (goingIn) { goingIn = false; enters = 0f; FriendMod.Log.Msg("One of them turns: back out of sight."); }
+            if (now - orderAt > RiskyAfter && !others.Append(who).Any(z => Stirred(z) || !AlertName(MindOf(z)).Contains("Dormant") && !StandsStill(z, now))) { FriendMod.Log.Msg("None of them moves and one looks this way: no quiet kill here."); Speak(ShutBetween(my, p) != null ? Talk.Watched : Talk.Risky, 5f); Give(Order.Follow); return; }
             if (!saidRisky && now - orderAt > RiskyAfter) { saidRisky = true; Speak(Talk.Risky); } else if (!saidRisky) Speak(Talk.Waiting, 25f);
             LieLow(who, others, my, now);
         }

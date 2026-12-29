@@ -132,12 +132,12 @@ namespace ITDFriend
             {
                 case Pressed.Holding: return;
                 case Pressed.Unlocked: FriendMod.Log.Msg($"Opened the lock at {At(b.At)}."); searchAt = lootWaySince = now; return;
-                case Pressed.Used: Next(b, Take(b, state, use, true)); return;
+                case Pressed.Used: Next(b, TakeOnce(b, state, use, true)); return;
                 case Pressed.No: byHand = true; searchAt = now; state.StartWhileInteractingResponses(root); searching = state; FriendMod.Log.Msg($"The use button does nothing at {At(b.At)}: {StateName()}"); return;
             }
             float needs = use.m_mode?.TryCast<HoldInteractionMode>()?.GetHoldTime(root) ?? 1f; if (now - searchAt < Mathf.Clamp(needs, .5f, 8f)) return;
             Stop(); if (locked) { b.It.DoUnlock(root); searchAt = 0f; return; }
-            Next(b, Take(b, state, use, false));
+            Next(b, TakeOnce(b, state, use, false));
         }
         static bool byHand; static Dictionary<Guid, int> hadBefore = new();
 
@@ -153,6 +153,12 @@ namespace ITDFriend
         static void SayBoth(string word, Vector3 at) { foreach (var kv in game.m_survivorManager.m_idToCharacter) if (kv.Value != null && word.StartsWith(NameOf(kv.Value) + " ")) { word = Id(kv.Key) + word[NameOf(kv.Value).Length..]; break; } Say(word, at); saidFor = 3.2f; Send(Mail.Found, w => { w.Write(at.x); w.Write(at.y); w.Write(word); }); }
 
         static bool OpenHere(Box b) => FlowManager.Instance is { } f && f.ActiveState?.name == "Loot" && Me != null && Mathf.Abs(Me.CharacterTransform.position.x - b.At.x) < 1.5f;
+
+        /// Whatever goes wrong with a box, it is done with it. Otherwise it would search the same one for ever.
+        static string TakeOnce(Box b, InteractableState state, InteractableState.ModeBehaviourSet use, bool used)
+        {
+            try { return Take(b, state, use, used); } catch (Exception e) { FriendMod.Complain("Taking things: " + e); return null; }
+        }
 
         /// Uses the box and moves what may come along. Gives the words for it.
         static string Take(Box b, InteractableState state, InteractableState.ModeBehaviourSet use, bool used)
@@ -225,9 +231,12 @@ namespace ITDFriend
         static Dictionary<Guid, InventoryItemDefinition> items;
         static InventoryItemDefinition ItemOf(SerializableGuid id)
         {
-            if (items == null || !items.ContainsKey(G(id))) { items = new(); foreach (var x in All<InventoryItemDefinition>()) items[G(x.Guid)] = x; }
-            return items.TryGetValue(G(id), out var d) ? d : null;
+            if (items != null && items.TryGetValue(G(id), out var d) && Whole(d)) return d;
+            items = new(); foreach (var x in All<InventoryItemDefinition>()) if (!items.TryGetValue(G(x.Guid), out var had) || !Whole(had)) items[G(x.Guid)] = x;
+            return items.TryGetValue(G(id), out d) && d != null ? d : null;
         }
+        /// Between two trips the game throws its items or their kinds away and loads them again. What was remembered is then an empty shell.
+        static bool Whole(InventoryItemDefinition d) => d != null && d.m_category != null;
 
         static InventoryItemVisualDatabase itemLooks;
         static string NameOf(SerializableGuid id)
@@ -246,7 +255,8 @@ namespace ITDFriend
             return kind.Replace('_', ' ');
         }
 
-        static bool Wanted(SerializableGuid id) => LootKinds.May(ItemOf(id)?.m_category?.name);
+        static bool Wanted(SerializableGuid id) =>
+            LootKinds.May(ItemOf(id) is { } d && d.m_category != null ? d.m_category.name : null);
 
     }
 

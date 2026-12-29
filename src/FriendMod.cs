@@ -34,7 +34,7 @@ using Il2CppDRS.Model.NPC;
 using Il2CppDRS.Static;
 using SerializableGuid = Il2CppDRS.SerializableGuid.SerializableGuid;
 
-[assembly: MelonInfo(typeof(ITDFriend.FriendMod), "AI Friend", "1.0.1-b", "AlyciaX")]
+[assembly: MelonInfo(typeof(ITDFriend.FriendMod), "AI Friend", "1.0.2", "AlyciaX")]
 [assembly: MelonGame("PikPok", "IntoTheDeadOurDarkestDays")]
 [assembly: HarmonyDontPatchAll]
 [assembly: System.Reflection.AssemblyMetadata("DeadTogether", "own")] // it keeps the two PCs the same by itself
@@ -55,7 +55,7 @@ namespace ITDFriend
             Log = LoggerInstance; ITDShared.Tools.Log = s => Log.Msg(s); ITDShared.Tools.Complain = Complain;
             ITDShared.Tongue.Start(System.IO.Path.Combine(MelonLoader.Utils.MelonEnvironment.ModsDirectory, "AI Friend"));
             Set.Load(); Friend.Patch(HarmonyInstance);
-            Log.Msg("AI Friend 1.0.1-b");
+            Log.Msg("AI Friend 1.0.2");
         }
 
         public override void OnUpdate() { try { Options.Update(); Friend.Update(); } catch (Exception e) { Complain("Update: " + e); } }

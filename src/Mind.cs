@@ -119,13 +119,13 @@ namespace ITDFriend
             if (FellOut(my, you, me)) return false;
             float away = Apart(root, me); WatchDoors(my, you); WatchRounds(Time.time);
             bool sneaking = StanceOf(me) == MotorControls.CharacterStance.Sneaking;
-            if (now >= lookAgain) { lookAgain = now + .2f; enemy = LookForEnemy(my, you, sneaking); }
+            if (now >= lookAgain) { lookAgain = now + .2f; enemy = LookForEnemy(my, you, sneaking || Hush() && (now - sneakSeen < 5f || Moves(me).Contains("Execut"))); }
 
             if (Gone(target))
             {
                 if (order == Order.Attack || order == Order.Sneak)
                 {
-                    bool quiet = order == Order.Sneak && target != null; if (target != null) Speak(Talk.KillDone, 3f); var next = ordered; float hidden = lieLow; Give(Order.Follow); ordered = next;
+                    bool quiet = order == Order.Sneak && target != null; if (quiet) lowUntil = now + 15f; if (target != null) Speak(Talk.KillDone, 3f); var next = ordered; float hidden = lieLow; Give(Order.Follow); ordered = next;
                     if (quiet && GoesOn(my, hidden, now)) return false;
                     if (quiet && !float.IsNaN(lieLow) && Enemies().Any(x => !Awake(x.Item2) && RoundOf(x.Item1).Known && !AlertName(x.Item2).Contains("Dormant") && Apart(my, x.Item1.CharacterTransform.position) < 14f)) { slips = true; slipBy = now + 13f; } // the others must not see it standing there
                 }
@@ -165,7 +165,7 @@ namespace ITDFriend
             if (order == Order.Follow && !slips && leaps.Count > 0) { if (LeapAfter(leaps, my, you, state, now)) return false; }
             if (!slips && order == Order.Follow && ordered != null) { var w = ordered; if (Gone(w) || away > 16f) ordered = null; else if (enemy == null) { target = w; Give(Order.Sneak); target = w; } }
             if (slips) { if (order != Order.Follow || enemy != null || now > slipBy) slips = false; else if (Mathf.Abs(lieLow - my.x) < .5f || closing) { closing = CloseDoor(my, you, true, now, true); if (closing) return false; slips = false; } else { why = "slips away"; WalkTo(null, new Vector3(lieLow, my.y, 0f), .3f, .5f, false, true); return false; } }
-            if (order == Order.Attack) { why = "charges"; Charge(target, now); return false; }
+            if (order == Order.Attack) { why = "charges"; if (Peeks() && !Gone(target) && ShutBetween(my, target.CharacterTransform.position) is { } inTheWay && Pushes(inTheWay, my, now)) return false; Charge(target, now); return false; }
             if (order == Order.Sneak) { why = "sneaks up"; SneakUp(target, now); return false; }
             if (order == Order.Loot) { LootThere(my, sneaking, now); return false; }
             if (order == Order.Wait) { why = "waits"; bool close = Apart(my, waitAt) < 2f; WalkTo(null, waitAt, .35f, .6f, !close && !sneaking && Apart(my, waitAt) > RunFrom, close || sneaking); return false; }
@@ -174,7 +174,7 @@ namespace ITDFriend
             if (enemy == null && !leaving && now - hitAt > 2f && (CloseDoor(my, you, sneaking, now) || LookAround(my, you, me))) return false;
             LowerGun();
             bool run = leaving || away > RunFrom || StanceOf(me) == MotorControls.CharacterStance.Speeding && away > Near;
-            why = leaving ? "comes back" : run ? "runs after you" : "follows"; WalkTo(me, you, Near, StartAgain, run, sneaking && !leaving && away < RunFrom * 2);
+            why = leaving ? "comes back" : run ? "runs after you" : "follows"; bool low = !leaving && (sneaking && away < RunFrom * 2 || (sneaking || now - sneakSeen < 5f || now < lowUntil) && Hush()); if (low && run) why = "follows quietly"; WalkTo(me, you, Near, StartAgain, run, low);
             return false;
         }
 
@@ -194,9 +194,14 @@ namespace ITDFriend
         /// Runs up to somebody who has not seen us yet and strikes. The game's brain only fights enemies it is alert to.
         static void Charge(CharacterRoot who, float now)
         {
+            bool hush = Hush(who), comes = Noticed(who);
             var p = who.CharacterTransform.position; float dx = p.x - root.CharacterTransform.position.x;
             Keys[MeleeKey] = 0;
-            if (Mathf.Abs(dx) > Reach || Mathf.Abs(p.y - root.CharacterTransform.position.y) > .75f) { WalkTo(who, p, Reach * .9f, Reach, true, false); return; }
+            if (Mathf.Abs(dx) > Reach || Mathf.Abs(p.y - root.CharacterTransform.position.y) > .75f)
+            {
+                bool yours = Boss is { } you && Apart(you, who) < FightNear; if (hush && comes && !yours && Time.time - orderAt < 12f) { StopWalking(); Keys[Sneak] = 1; why = "lets it come"; return; } // others sleep here: no running towards it
+                bool quiet = hush && !comes && !yours; WalkTo(who, p, Reach * .9f, Reach, !quiet, quiet); return;
+            }
             StopWalking(); Keys[Sneak] = 0;
             if (Facing(root) * dx < 0f) { *(float*)Keys = Mathf.Sign(dx) * .5f; return; }
             if (now - swingAt > SwingPause) { swingAt = now; Keys[MeleeKey] = 1; }
@@ -234,38 +239,44 @@ namespace ITDFriend
                     if (there.Count > 0) { ordered ??= who; target = there.OrderBy(z => Apart(my, z.CharacterTransform.position)).First(); return; }
                     enters = now + 1f; why = "goes on to the next door"; WalkTo(null, new Vector3(p.x, my.y, 0f), .3f, .5f, false, true); return;
                 }
-                if (behind <= 0f && !sleeps && !RoundOf(who).Walks && others.Count == 0) // it stands there and looks at the door
+                if (behind <= 0f && !sleeps && StandsStill(who, now) && others.Count == 0) // it stands there and looks at the door
                 {
-                    if (facedSince == 0f) facedSince = now; if (now - facedSince > FacedLong) { Give(Order.Attack); target = who; return; } LeanOn(shut, my); why = "looks through the door"; Speak(Talk.Waiting, 25f); return;
+                    if (facedSince == 0f) facedSince = now; if (now - facedSince > FacedAtDoor) { FriendMod.Log.Msg("It stands still and looks at the door: too risky, stays out."); Speak(Talk.Watched, 3f); Give(Order.Follow); return; } LeanOn(shut, my); why = "looks through the door"; Speak(Talk.Waiting, 25f); return;
                 }
                 if (sleeps && others.Count == 0) enters = now + 3f;
             }
             if (Stirred(who) && !(level && behind > .3f && behind < 2.4f) || others.Any(Stirred)) { if (alertAt < 0f || now - alertAt > 2f) stirredAt = now; alertAt = now; } // it has heard or seen something
             if (now - alertAt < 1.5f) { LieLow(who, others, my, now); return; }
-            if (now - orderAt > (others.Count > 0 ? 150f : 100f)) { if (others.Count > 0) { Speak(Talk.Risky, 5f); Give(Order.Follow); } else { Give(Order.Attack); target = who; } return; }
+            if (now - orderAt > (others.Count > 0 ? 150f : 100f)) { if (others.Count > 0 || Hush(who)) { Speak(Talk.Risky, 5f); Give(Order.Follow); } else { Give(Order.Attack); target = who; } return; }
             if (level && others.Count > 0) { SneakAmong(who, others, my, p, side, behind, now); return; }
             if (side != sideSeen) { if (behind <= 0f) { tooLate = true; if (turnedAt > 0f) turnedFor = Mathf.Clamp(now - turnedAt, 5f, 15f); } sideSeen = side; turnedAt = now; } // and learn how long it looks away
             if (seen) seenAt = Mathf.Clamp(gap, seenAt, 14f); sees = Mathf.Max(sees, seenAt); // some see further than their number says
-            if (level && RoundOf(who).Walks && !Awake(who)) { SneakBehindWalker(who, my, p, side, behind, sees, noticed, now); return; }
+            if (level && !StandsStill(who, now) && !Awake(who)) { SneakBehindWalker(who, my, p, side, behind, sees, noticed, now); return; }
             if (behind <= 0f && behind > -sees - 6f && level && !sleeps)
             {
                 // It looks this way. Stay further away than it can see until it turns around. Too late for that: strike first.
                 if (facedSince == 0f) facedSince = now; bool never = turnedAt < 0f && now - facedSince > FacedLong; // some never turn around
-                if (behind > -4.5f || never) { Give(Order.Attack); target = who; return; }
+                if (Hush(who)) { if (never) { Speak(Talk.Risky, 5f); Give(Order.Follow); return; } } else if (behind > -4.5f || never) { Give(Order.Attack); target = who; return; }
                 backing = noticed > 0f || behind > -sees - (backing ? 1.3f : .6f); float away = Mathf.Sign(my.x - p.x); if (backing && !FreeTo(my, away, who)) backing = false;
                 if (backing) { why = "backs away, it looks this way"; WalkTo(null, new Vector3(my.x + away * 2.5f, my.y, 0f), .3f, .5f, false, true); return; }
                 StopWalking(); Keys[Sneak] = 1; why = "waits until it looks away"; Speak(Talk.Waiting, 25f); return;
             }
             backing = false; float far = Apart(my, p);
             bool soon = tooLate && now - turnedAt > turnedFor - 1.3f; // about to turn around again
+            // It stands with its back to the door, or sleeps: straight from the look into the room. The walker alone and the look at the door held each other up.
+            if (level && !(soon && far > 5f && now - turnedAt < turnedFor + 3f) && ShutBetween(my, p) is { } front)
+            {
+                if (now >= enters) { enters = now + 4.5f; FriendMod.Log.Msg($"It stands still{(sleeps ? ", asleep" : " with its back to the door")}: goes in."); } quietUntil = now + 2f; if (!goingIn) { goingIn = true; Speak(Talk.GoingIn, 15f); }
+                if (Pushes(front, my, now)) return;
+            }
             // close behind it and it begins to notice, or is about to turn: the last steps fast
-            if (level && behind > .3f && behind < 4.5f && (soon || noticed > 0f)) { why = "dashes"; WalkTo(null, new Vector3(p.x - side * 1f, p.y, 0f), .15f, .3f, true, false); return; }
+            if (level && behind > .3f && behind < 4.5f && (soon || noticed > 0f) && !Hush(who)) { why = "dashes"; WalkTo(null, new Vector3(p.x - side * 1f, p.y, 0f), .15f, .3f, true, false); return; }
             if (soon && far > 5f && now - turnedAt < turnedFor + 3f && level) { StopWalking(); Keys[Sneak] = 1; why = "waits for the right moment"; Speak(Talk.Waiting, 25f); return; }
             if (noticed > 0f) quietUntil = now + 2f; if (far < 8f && !goingIn) { goingIn = true; Speak(Talk.GoingIn, 15f); }
-            WalkTo(null, new Vector3(p.x + (sleeps ? Mathf.Sign(my.x - p.x) : -side) * 1.15f, p.y, 0f), .15f, .3f, false, far < 9f || now < quietUntil);
+            WalkTo(null, new Vector3(p.x + (sleeps ? Mathf.Sign(my.x - p.x) : -side) * 1.15f, p.y, 0f), .15f, .3f, false, far < 9f || now < quietUntil || Hush(who));
         }
 
-        static float alertAt, stirredAt, lieLow, slipBy; static bool goingIn, saidRisky, slips;
+        static float alertAt, stirredAt, lieLow, slipBy, lowUntil; static bool goingIn, saidRisky, slips;
 
         /// It has heard or seen something, but is not after anybody yet.
         static bool Stirred(CharacterRoot r) => Awake(r) && !AlertName(MindOf(r)).Contains("Waking");
@@ -275,7 +286,7 @@ namespace ITDFriend
             !Enemies().Any(x => x.Item1.Pointer != but?.Pointer && x.Item1.CharacterTransform.position is var q && Mathf.Abs(q.y - my.y) < 1f && (q.x - my.x) * way is > 0f and < 5f)
             && Floor(new Vector3(my.x + way * 1.2f, my.y + .5f, my.z), out var under) && Mathf.Abs(under.y - my.y) < .4f && Mathf.Abs(under.x - my.x) > .9f;
 
-        const float FacedLong = 20f; static float facedSince;
+        const float FacedLong = 20f, FacedAtDoor = 6f; static float facedSince;
 
         /// The game's own quiet kill, with the weapon the friend holds.
         static bool Stab(CharacterRoot who) => Kill(who, "StealthExecutionType", FromHands<StealthExecutionComponentDefinition>()?.m_stealthExecutionData ?? All<StandingExecutionData>().FirstOrDefault(x => x.name == "1hBluntStealthExecution01Data"));
@@ -304,7 +315,7 @@ namespace ITDFriend
             }
             if (down == null || !(FromHands<DownedExecutionComponentDefinition>()?.m_downedExecutionData is { } move)) return false;
             why = "finishes it"; Keys[MeleeKey] = 0; var p = down.CharacterTransform.position;
-            if (least > 1.2f) { WalkTo(down, p, 1f, 1.1f, true, false); return true; }
+            if (least > 1.2f) { bool hush = Hush(down); WalkTo(down, p, 1f, 1.1f, !hush, hush); return true; }
             StopWalking(); if (now - finishAt > 1f) { finishAt = now; Kill(down, "DownedExecutionType", move); }
             return true;
         }
@@ -442,19 +453,19 @@ namespace ITDFriend
             foreach (var (r, e) in all)
             {
                 var p = r.CharacterTransform.position; float toMe = Apart(my, p), toYou = Apart(you, p);
-                bool awake = Awake(e); float reach = awake ? (gun ? GunFar : FightAround) : sneaking ? 0f : FightNear;
-                if (hit && toMe < FightNear || toMe < reach && toYou < TooFar || awake && toYou < FightNear && toMe < TooFar) { float d = Mathf.Min(toMe, toYou + 1f); if (d < least) { least = d; best = r; } }
+                bool awake = Awake(e); float reach = awake ? (gun ? GunFar : FightAround) : sneaking || Hush(r) ? 0f : FightNear;
+                if (hit && toMe < FightNear && (awake || !Hush(r)) || toMe < reach && toYou < TooFar || awake && toYou < FightNear && toMe < TooFar) { float d = Mathf.Min(toMe, toYou + 1f); if (d < least) { least = d; best = r; } }
             }
             return best;
         }
 
-        static List<(CharacterRoot, ThreatAiEntity)> Enemies()
+        static List<(CharacterRoot, ThreatAiEntity)> Enemies(bool outside = false)
         {
             var o = new List<(CharacterRoot, ThreatAiEntity)>(); var m = game.m_nonPlayableCharacterManager;
             foreach (var kv in m.m_aiManager.m_characterRootToAiEntity)
             {
                 var r = kv.Key; if (r == null || r.m_isDisposed || r.Pointer == root.Pointer) continue;
-                var e = kv.Value?.TryCast<ThreatAiEntity>(); if (e == null || Mathf.Abs(r.CharacterTransform.position.z) > 3f || !Hostile(e)) continue; // some only walk in the background
+                var e = kv.Value?.TryCast<ThreatAiEntity>(); if (e == null || !outside && Mathf.Abs(r.CharacterTransform.position.z) > 3f || !Hostile(e)) continue; // some only walk in the background
                 if (m.m_npcStatuses.TryGetValue(r, out var st) && st.m_model.m_health.Value > 0f) o.Add((r, e));
             }
             return o;

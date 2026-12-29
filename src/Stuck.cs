@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Il2CppDRS.AI.Public;
 using Il2CppDRS.Game.AI.Pathfinding;
 using Il2CppDRS.Game.Character;
@@ -44,6 +45,7 @@ namespace ITDFriend
             if (h == null || fighting || hers != null || LeapNow || !walking || now - walkTried > .5f || state.Contains("Interacting")) { hangsSince = 0f; return false; }
             if (hangsSince == 0f || (here - hangsAt).sqrMagnitude > .01f) { if ((here - hangsAt).sqrMagnitude > 1f) hangsTries = 0; hangsAt = here; hangsSince = now; return false; }
             if (now - hangsSince < (hangsTries == 0 && Mathf.Abs(here.z) > .5f ? 1f : HangsAfter)) return false;
+            if (Peeks() && doorsHere.Where(d => d.It.m_model != null && !d.Look.IsDoorOpen && LevelWith(here, d) && Mathf.Abs(d.At.x - here.x) < 1.3f).OrderBy(d => Mathf.Abs(d.At.x - here.x)).FirstOrDefault() is { } held && Pushes(held, here, now)) return true; // still leans on the door it wants to go through
             FriendMod.Log.Msg($"Stuck, goes on by itself ({++hangsTries}): {PlaceText(t)}"); hangsSince = now;
             FreeWalker(t, h, hangsTries);
             if (Mathf.Abs(here.z) > .5f && hangsTries < 4)
@@ -74,13 +76,30 @@ namespace ITDFriend
         /// So with somebody around who has not noticed us yet it stays down and waits.
         static bool MayStand(Vector3 here)
         {
-            foreach (var (r, e) in Enemies())
+            foreach (var (r, p) in Resting(here, null, StandNear))
             {
-                var p = r.CharacterTransform.position; if (Awake(e) || Mathf.Abs(p.x - here.x) > StandNear || Mathf.Abs(p.y - here.y) > StandDeep) continue;
                 if (Time.time - stayedLow > 10f) { stayedLow = Time.time; FriendMod.Log.Msg($"Can't go on at {At(here)}, stays down: somebody is {Mathf.Abs(p.x - here.x):0} m away."); }
                 return false;
             }
             return true;
+        }
+
+        const float RunHeard = 12f; static float hushAt; static bool hushWas; static IntPtr hushFor;
+
+        /// Those who have noticed nobody yet or sleep, near enough to hear steps. Also the ones that lie outside, behind the playable part of the map: they wake up and come in.
+        static IEnumerable<(CharacterRoot, Vector3)> Resting(Vector3 here, CharacterRoot but, float reach)
+        {
+            foreach (var (r, e) in Enemies(true))
+            {
+                if (but != null && r.Pointer == but.Pointer || Awake(e)) continue;
+                var p = r.CharacterTransform.position; float across = p.x - here.x, deep = p.z - here.z; if (across * across + deep * deep <= reach * reach && Mathf.Abs(p.y - here.y) <= StandDeep) yield return (r, p);
+            }
+        }
+
+        /// Somebody other than that one would hear it run: stay down, no last steps at a run.
+        static bool Hush(CharacterRoot but = null)
+        {
+            var who = but?.Pointer ?? IntPtr.Zero; if (Time.time < hushAt && hushFor == who) return hushWas; hushAt = Time.time + .15f; hushFor = who; return hushWas = Resting(root.CharacterTransform.position, but, RunHeard).Any();
         }
 
         // ---------- ways that end in a bad fall ----------
