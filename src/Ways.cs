@@ -21,12 +21,12 @@ namespace ITDFriend
     static unsafe partial class Friend
     {
         sealed class Gap { public Vector3 From, To; public int Way; public JumpVolume Place; public float BadUntil; public bool InNet; public int Missed; }
-        static List<Gap> gaps; static Vector3[] points; static List<(int, float)>[] links; static (int, int)[] flat; static float gapsAt, lowest; static string netJumps = "";
+        static List<Gap> gaps = new(); static Vector3[] points; static List<(int, float)>[] links; static (int, int)[] flat; static float gapsAt, lowest; static string netJumps = "";
         const float JumpCosts = 1.5f;
 
         static PathfindingWebInstance[] websKept; static JumpVolume[] jumpsKept; static VaultVolume[] vaultsKept;
         static VaultVolume[] Vaults() { if (vaultsKept == null || vaultsKept.Any(v => v == null)) vaultsKept = All<VaultVolume>(); return vaultsKept; }
-        static void ForgetWays() { gaps = null; points = null; ladders = null; websKept = null; jumpsKept = null; vaultsKept = null; }
+        static void ForgetWays() { gaps = new(); points = null; ladders = null; websKept = null; jumpsKept = null; vaultsKept = null; }
 
         static LadderSpecialPathfindingTraversalVolume[] ladders; static float laddersNext;
         /// Some ladders are pulled down first. Until then their ends are switched off in the game's net, and pulling this kind down does not switch them on again.

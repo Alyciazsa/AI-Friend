@@ -18,7 +18,7 @@ namespace ITDFriend
         sealed class Ends { internal float RightOld = float.NaN, LeftOld = float.NaN;
             /// Of the last two turns on this side the one that is further out, or the one that is nearer.
             internal float End(bool right, bool far) { float a = right ? Right : Left, b = right ? RightOld : LeftOld; return float.IsNaN(b) ? a : float.IsNaN(a) ? b : right == far ? Mathf.Max(a, b) : Mathf.Min(a, b); }
-            internal bool Lost; internal int Way; internal float Left = float.NaN, Right = float.NaN, TurnedAt = -99f, TurnedX, StoodAt = -99f, LastX; internal float At(float side) => side > 0f ? Right : Left; }
+            internal bool Lost; internal int Way; internal float Left = float.NaN, Right = float.NaN, TurnedAt = -99f, TurnedX, StoodAt = -99f, LastX, LastAt, Gone, Took; internal float At(float side) => side > 0f ? Right : Left; }
 
         static Round RoundOf(CharacterRoot r)
         {
@@ -53,6 +53,7 @@ namespace ITDFriend
                 // It has walked past the old end, or the door that ended its walk is open now: the end is not known any more.
                 if (x > k.Right + .5f || Opened(k.Right, at)) k.Right = k.RightOld = float.NaN; if (x < k.Left - .5f || Opened(k.Left, at)) k.Left = k.LeftOld = float.NaN;
                 if (!float.IsNaN(k.Right) && ShutBetween(at, new Vector3(k.Right, at.y, 0f)) != null) k.Right = k.RightOld = float.NaN; if (!float.IsNaN(k.Left) && ShutBetween(at, new Vector3(k.Left, at.y, 0f)) != null) k.Left = k.LeftOld = float.NaN; // a door is shut now that was open
+                if (now - k.LastAt < .4f && Mathf.Abs(x - k.LastX) is > .02f and < 1f && AlertName(e).Contains("Unalert")) { if (k.Took > 20f) { k.Gone *= .5f; k.Took *= .5f; } k.Gone += Mathf.Abs(x - k.LastX); k.Took += now - k.LastAt; } k.LastAt = now;
                 if (Mathf.Abs(x - k.LastX) > .02f) k.StoodAt = -99f; else if (k.StoodAt < 0f && Mathf.Abs(x - k.TurnedX) > .15f) k.StoodAt = now; k.LastX = x;
                 if (w.Way == k.Way) continue; if (AlertName(e).Contains("Unalert")) { if (k.Way > 0) { k.RightOld = k.Right; k.Right = x; } else { k.LeftOld = k.Left; k.Left = x; } } k.Way = w.Way; k.TurnedAt = now; k.TurnedX = x;
             }
@@ -71,7 +72,7 @@ namespace ITDFriend
 
         static bool Opened(float end, Vector3 on) => !float.IsNaN(end) && doorsHere.Any(d => d.It.m_model != null && d.Look.IsDoorOpen && LevelWith(on, d) && Mathf.Abs(d.At.x - end) < 1.6f);
 
-        const float Creeps = 1.5f, Shuffles = .7f, Turning = 1.3f, SetsOff = 1f, Strolls = .9f, StandsAtEnd = .5f, DoorTakes = 3.6f, DoorPushed = .8f; // metres per second of the follower and of a zombie, seconds to turn round, seconds for a door
+        const float Creeps = 1.5f, Turning = 1.3f, SetsOff = 1f, Strolls = .9f, StandsAtEnd = .5f, DoorTakes = 3.6f, DoorPushed = .8f; // metres per second of the follower and of a zombie, seconds to turn round, seconds for a door
 
         static DoorBehind ShutBetween(Vector3 a, Vector3 b)
         {
@@ -133,7 +134,13 @@ namespace ITDFriend
         static bool Peeks() => StateName().Contains("DoorPeeking");
 
         /// How long it looks away on a walk of that length, measured on the game's own zombies: it stands a second after it has turned, walks, stands 0.5 to 2 seconds and needs 1.3 seconds to turn back.
-        static float Away(float room) => SetsOff + room / Strolls + StandsAtEnd + Turning;
+        static float Away(CharacterRoot r, float room) => SetsOff + room / PaceOf(r) + StandsAtEnd + Turning;
+
+        /// How fast this one walks up and down, by what was seen of it. Until it was seen for two seconds: what most of them do.
+        static float PaceOf(CharacterRoot r)
+        {
+            return r != null && rounds.TryGetValue(r.Pointer, out var k) && k.Took > 2f ? Mathf.Clamp(k.Gone / k.Took, .3f, 3f) : Strolls;
+        }
 
         /// It was not seen turning there yet: how far the way in front of it is free, up to a wall, a shut door, a counter or a gap. The game has also drawn how far it goes this time, that comes off afterwards.
         static float EndAhead(CharacterRoot r, float x, float side)
@@ -151,7 +158,7 @@ namespace ITDFriend
 if (!rounds.TryGetValue(r.Pointer, out var k)) return -1f; var w = RoundOf(r); if (w.Way != (side > 0f ? 1 : -1)) return Mathf.Max(0f, Turning - (now - k.TurnedAt)); // it has begun to turn
             bool begun = Mathf.Abs(x - k.TurnedX) > .15f; if (begun && k.StoodAt > k.TurnedAt) return Mathf.Max(0f, w.Wait - (now - k.StoodAt)) + Turning; // at the end of its walk: the game has already drawn how long it stands there
             float end = k.At(side); if (float.IsNaN(end)) end = EndAhead(r, x, side); if (float.IsNaN(end)) return -1f; float left = Mathf.Max(0f, (end - x) * side); if (legs.TryGetValue(r.Pointer, out var g) && g.Whole && g.Way == w.Way) left = Mathf.Min(left, Mathf.Max(0f, g.Far - Mathf.Abs(x - g.X))); // it does not always go as far as it can
-            return (begun ? 0f : Mathf.Max(0f, Turning + SetsOff - (now - k.TurnedAt))) + left / Strolls + StandsAtEnd + Turning;
+            return (begun ? 0f : Mathf.Max(0f, Turning + SetsOff - (now - k.TurnedAt))) + left / PaceOf(r) + StandsAtEnd + Turning;
         }
 
         /// Quietly from behind to one that walks up and down: out of its sight until it has turned its back, and then only when there is time to get there.
@@ -161,7 +168,7 @@ if (!rounds.TryGetValue(r.Pointer, out var k)) return -1f; var w = RoundOf(r); i
             float room = float.IsNaN(here) || float.IsNaN(there) ? 99f : Mathf.Abs(here - there);
             if (behind > 0f)
             {
-                float left = LooksAwayFor(who, p.x, side, now), gap = Mathf.Max(0f, behind - StabReach + .1f), path = float.IsNaN(there) ? 0f : Mathf.Abs(there - p.x), t = gap / (Creeps - Shuffles); if (t * Shuffles > path) t = (gap + path) / Creeps; if (door != null) t += DoorPushed; if (resting) t += ComesOut; if (!(resting && spot != null && spot.IsFrontPlaneCover) && KeyBetween(my, p)) t += .4f;
+                float left = LooksAwayFor(who, p.x, side, now), gap = Mathf.Max(0f, behind - StabReach + .1f), path = float.IsNaN(there) ? 0f : Mathf.Abs(there - p.x), slow = Mathf.Min(PaceOf(who) - .2f, Creeps - .3f), t = gap / (Creeps - slow); if (t * slow > path) t = (gap + path) / Creeps; if (door != null) t += DoorPushed; if (resting) t += ComesOut; if (!(resting && spot != null && spot.IsFrontPlaneCover) && KeyBetween(my, p)) t += .4f;
                 // Through a door only when it is known how far this one walks and there is time to get to it: in a short hallway it is back at once.
                 bool go = door != null ? left > Turning && t < left || left < 0f && (gap < .8f || now - orderAt > 25f) : (left < 0f ? behind < (stepping ? 8f : 4f) || now - orderAt > 25f : t < left + (stepping ? .6f : 0f) || now - orderAt > 60f && t < left + 1.5f);
                 if (go && resting && !stepping && !Covered(StateName()) && t + 1f > left) go = false; // nearly in its hiding place: on the way past it there is no time for second thoughts
@@ -184,15 +191,16 @@ if (!rounds.TryGetValue(r.Pointer, out var k)) return -1f; var w = RoundOf(r); i
             }
             if (door != null && now - orderAt > 60f) { FriendMod.Log.Msg("It never walks away for long enough: too risky."); lowUntil = now + 15f; Speak(Talk.Risky, 3f); Give(Order.Follow); return; }
             if (door != null) { enters = 0f; LeanOn(door, my); why = "looks through the door"; Speak(Talk.Waiting, 25f); return; }
-            // It comes back this way: behind the door that led in, and shut it.
-            if (Rests(who, my, p, away, here, there, sees, behind, side, now)) return;
-            if (behind <= 0f && !(!float.IsNaN(here) && Mathf.Abs(here - my.x) > sees + .3f) && Mathf.Abs(p.x - my.x) < sees + 3f && WayOut(my, p.x, away) is { } exit)
+            // It comes back this way: behind the door that led in, and shut it. A door close by is better than any other hiding place.
+            var way = behind <= 0f && !resting ? WayOut(my, p.x, away) : null; bool closeBy = way != null && (way.At.x - my.x) * away < 3.5f; if (closeBy && LeavesBy(way, my, away, who, p, now)) return;
+            if (!closeBy && Rests(who, my, p, away, here, there, sees, behind, side, now)) return;
+            if (behind <= 0f && !(!float.IsNaN(here) && Mathf.Abs(here - my.x) > sees + .3f) && Mathf.Abs(p.x - my.x) < sees + 3f && WayOut(my, p.x, away) is { Open: true } exit)
             {
                 if (SideOf(my, exit) == away && CloseDoor(my, Boss?.CharacterTransform.position ?? my, true, now, true)) return;
                 float back = exit.At.x + away * DoorSpace; if ((back - my.x) * away > .3f && FreeTo(my, away, who)) { backing = true; why = "gets out of sight"; WalkTo(null, new Vector3(back, my.y, 0f), .15f, .3f, false, true); return; }
             }
             // Wait where it will not see anybody when it comes back: behind the door, or further from the end of its walk than it can see. With a short walk a bit closer, else there is never enough time.
-            float safe = sees + .7f, most = Creeps * Away(room) - room + StabReach - .3f; if (room < 90f && safe > most) safe = Mathf.Clamp(most, 5.4f, sees - .8f); // from "most" metres it just gets there in time
+            float safe = sees + .7f, most = Creeps * Away(who, room) - room + StabReach - .3f; if (room < 90f && safe > most) safe = Mathf.Clamp(most, 5.4f, sees - .8f); // from "most" metres it just gets there in time
             float goal = (float.IsNaN(here) ? p.x : here) + away * safe, off = (goal - my.x) * away; // more than 0: further back
             bool walk = off > (backing ? .15f : .6f) || off < (backing ? -.15f : -1f);
             if (off < 0f && behind <= 0f && Mathf.Abs(my.x - p.x) < sees + 4f) walk = false; // it looks this way: never towards it
@@ -282,7 +290,7 @@ if (!rounds.TryGetValue(r.Pointer, out var k)) return -1f; var w = RoundOf(r); i
 
         /// Waits for it in a hiding place, if there is a good one nearer to its walk than the place where it can't see that far. True: on the way there, or in it.
         /// How far from the near end of its walk a hiding place may be: out of it, up to the zombie and the kill, all while it walks to the other end and turns round there.
-        static float InTime(float room) => Creeps * (Away(room) - ComesOut) - room + StabReach - .1f;
+        static float InTime(CharacterRoot r, float room) => Creeps * (Away(r, room) - ComesOut) - room + StabReach - .1f;
         static ACoverVolume outOf; static float outAt; // the corner it is on its way out of, to a better one
 
         static bool Rests(CharacterRoot who, Vector3 my, Vector3 p, float away, float here, float there, float sees, float behind, float side, float now)
@@ -290,7 +298,7 @@ if (!rounds.TryGetValue(r.Pointer, out var k)) return -1f; var w = RoundOf(r); i
             if (noCounters == orderAt) { resting = false; return false; }
             // Not known yet how far it walks: then a place that hides from where it is now up to right beside it.
             bool unknown = float.IsNaN(here) || float.IsNaN(there);
-            float reach = InTime(Mathf.Abs(here - there)); // further from its walk than this there is never enough time to get to it from behind
+            float reach = InTime(who, Mathf.Abs(here - there)); // further from its walk than this there is never enough time to get to it from behind
             if (resting && spot != null && spot.isActiveAndEnabled)
             {
                 string state = StateName();
@@ -405,7 +413,17 @@ if (!rounds.TryGetValue(r.Pointer, out var k)) return -1f; var w = RoundOf(r); i
         }
 
         /// A door they opened that leads out of the room: the best place to hide is behind it, shut.
-        static DoorBehind WayOut(Vector3 my, float from, float away) => !Set.CloseDoors.Value ? null : doorsHere.Where(d => d.Open && d.Ours && LevelWith(my, d) && (d.At.x - from) * away > 0f && (my.x - d.At.x) * away < 3f && (d.At.x - my.x) * away < 9f).OrderBy(d => Mathf.Abs(d.At.x - from)).FirstOrDefault();
+        static DoorBehind WayOut(Vector3 my, float from, float away) => !Set.CloseDoors.Value ? null : doorsHere.Where(d => d.It.m_model != null && (d.Open ? d.Ours : d.Through && !(d.It.m_unlockModule is { } u && u.IsLocked(root))) && LevelWith(my, d) && (d.At.x - from) * away > 0f && (my.x - d.At.x) * away < 3f && (d.At.x - my.x) * away < 9f).OrderBy(d => Mathf.Abs(d.At.x - from)).FirstOrDefault();
+
+        /// The door they came in by is shut: open it, crouched, and out. Not when the zombie would be right there by then. False: the door is open, or it is outside already, or there is no time for it.
+        static bool LeavesBy(DoorBehind d, Vector3 my, float away, CharacterRoot who, Vector3 p, float now)
+        {
+            if (d.Open || SideOf(my, d) == away) return false; float off = Mathf.Abs(my.x - d.At.x), t = off / Creeps + DoorPushed + 1.8f / Creeps;
+            if (leavesBy != d.It.Pointer && Mathf.Abs(p.x - d.At.x) - (Facing(who) == Mathf.Sign(my.x - p.x) ? PaceOf(who) * t : 0f) < 3f) return false;
+            if (leavesBy != d.It.Pointer) { leavesBy = d.It.Pointer; FriendMod.Log.Msg($"Goes out through the door at {At(d.At)}, {off:0.0} m, the zombie is {Mathf.Abs(p.x - d.At.x):0.0} m away from it."); }
+            why = "goes out through the door"; if (off < 1.1f && Pushes(d, my, now)) return true; if (off < 1.1f) return false; WalkTo(null, new Vector3(d.At.x - away * .7f, my.y, 0f), .25f, .3f, false, true); return true;
+        }
+        static IntPtr leavesBy;
 
         /// Awake, near enough to see it, and turned to this place.
         static bool LooksAt(CharacterRoot z, float x) => !Gone(z) && !AlertName(MindOf(z)).Contains("Dormant") && (x - z.CharacterTransform.position.x) * Facing(z) is var d && d > -.2f && d < Senses(z).Far + 1f;
@@ -418,7 +436,7 @@ if (!rounds.TryGetValue(r.Pointer, out var k)) return -1f; var w = RoundOf(r); i
             if (near != null && now - stirredAt > 60f) { Speak(Talk.Risky); Give(Order.Follow); return; }
             var p = who.CharacterTransform.position; float away = Mathf.Sign(my.x - p.x), goal = my.x; var door = ShutBetween(my, p);
             if (door != null && (near == null || Peeking && all.Any(z => LooksAt(z, door.At.x)))) { LeanOn(door, my); why = "looks through the door"; return; } if (door != null) { peekAgain = now + 3f; goal = door.At.x + away * .95f; }
-            else if (WayOut(my, p.x, away) is { } exit) { if (SideOf(my, exit) == away && CloseDoor(my, Boss?.CharacterTransform.position ?? my, true, now, true)) return; goal = exit.At.x + away * DoorSpace; }
+            else if (WayOut(my, p.x, away) is { } exit && (exit.Open || LeavesBy(exit, my, away, who, p, now))) { if (!exit.Open) return; if (SideOf(my, exit) == away && CloseDoor(my, Boss?.CharacterTransform.position ?? my, true, now, true)) return; goal = exit.At.x + away * DoorSpace; }
             else foreach (var o in all)
             {
                 var a = Foresee(o, my.x, now); if ((my.x - a.X) * away <= 0f || a.Sees < 0f || a.Stands && a.Side != away && near == null) continue; float end = a.Stands ? a.X : away > 0f ? a.Right : a.Left, safe = end + away * (a.Sees + .7f); if ((safe - goal) * away > 0f) goal = safe;

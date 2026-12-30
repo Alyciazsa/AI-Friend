@@ -144,7 +144,7 @@ namespace ITDFriend
             if (what == Mail.Died) { cDied?.Invoke(r.ReadString()); return; }
             if (what == Mail.BagHome) { if (Host) { var who = ReadId(r); coming[G(who)] = (ReadId(r), r.ReadBytes(r.ReadInt32())); FriendMod.Log.Msg("The friend on the other PC brings something home."); } return; }
             if (!Here) return;
-            if (what == Mail.Hands) { if (!Leads) { ownWeapon = ReadId(r); hasOwn = r.ReadBoolean(); TakeInHand(ReadId(r)); float h = r.ReadSingle(); if (h >= 0f && who != null) who.m_model.m_hunger.Value = h; } return; }
+            if (what == Mail.Hands) { if (!Leads) { ownWeapon = ReadId(r); hasOwn = r.ReadBoolean(); TakeInHand(ReadId(r)); float h = r.ReadSingle(); if (h >= 0f && who != null) who.m_model.m_hunger.Value = h; if (r.BaseStream.Position < r.BaseStream.Length) { inHands = new HashSet<Guid>(); for (int n = r.ReadByte(); n > 0; n--) inHands.Add(G(ReadId(r))); HoldAll(); } } return; }
             if (what == Mail.Down) { if (!Leads) HearDown(r); return; }
             if (what == Mail.Treat) { if (!Leads) { seesTreat = Mathf.Clamp01(r.ReadSingle()); seesTreatOther = r.ReadBoolean(); seesTreatAt = Time.time; } return; }
             if (what == Mail.Speak) { var t = (Talk)r.ReadByte(); byte n = r.ReadByte(); if (!Leads) Utter(t, n); return; }
@@ -178,13 +178,28 @@ namespace ITDFriend
             led = lead;
             if (Here && lead) TellDown();
             if (Here) SameUse(lead);
-            if (Here && lead && cTogether() && Time.time > nextHands)
+            if (!Here || !lead || !cTogether()) { handsTold = null; if (Here && !lead && cTogether()) SeenThrowing(); return; }
+            if (Time.time < lookHands) return; lookHands = Time.time + .05f;
+            SerializableGuid held = default; var all = new List<SerializableGuid>(); string now = "";
+            foreach (var s in Stacks(Bag)) if (Held(s, Hold.Melee | Hold.Gun | Hold.Brick) is { } w && root.m_equipment.IsEquipped(w.Cast<Il2CppDRS.Model.IEquippableInstance>())) { all.Add(w.m_guid); now += G(w.m_guid); if (Weapon(s) != null) held = w.m_guid; }
+            if (now == handsTold && Time.time < nextHands) return; // a brick is in the hand for less than a second: what changes is told at once
+            handsTold = now; nextHands = Time.time + 1f;
+            Send(Mail.Hands, w => { Write(w, ownWeapon); w.Write(hasOwn); Write(w, held); w.Write(who?.m_model.m_hunger.Value ?? -1f); w.Write((byte)all.Count); foreach (var g in all) Write(w, g); });
+        }
+
+        static float lookHands; static string handsTold; static HashSet<Guid> inHands; static readonly Dictionary<Guid, float> askedHands = new();
+        /// The copy holds what the friend holds on the PC that leads: gun and brick too, so it can be seen shooting and throwing.
+        static void HoldAll()
+        {
+            if (Bag == null || bagOpen || inHands == null) return;
+            foreach (var s in Stacks(Bag)) if (Held(s, Hold.Melee | Hold.Gun | Hold.Brick) is { } w)
             {
-                nextHands = Time.time + 1f; SerializableGuid held = default;
-                foreach (var s in Stacks(Bag)) if (Weapon(s) is { } w && root.m_equipment.IsEquipped(w.Cast<Il2CppDRS.Model.IEquippableInstance>())) held = w.m_guid;
-                Send(Mail.Hands, w => { Write(w, ownWeapon); w.Write(hasOwn); Write(w, held); w.Write(who?.m_model.m_hunger.Value ?? -1f); });
+                var i = w.Cast<Il2CppDRS.Model.IEquippableInstance>(); var g = G(w.m_guid); if (root.m_equipment.IsEquipped(i) == inHands.Contains(g) || askedHands.TryGetValue(g, out float t) && Time.time - t < .8f) continue; // it takes the game a moment, and asking twice undoes it
+                askedHands[g] = Time.time; root.m_equipment.EquipOrUnequip(i);
             }
         }
+        /// The buttons for the throw come from Dead Together. Its brick must stop at the zombie here too, what it does to the zombie is decided on the PC that leads.
+        static void SeenThrowing() { if (inHands != null && Thrower() is { } hand && Enemies().FirstOrDefault().Item1 is { } z) ThrowsLikeYou(hand, z); }
 
         /// The other player led until now and went home. What this PC only watched is its own now.
         static void TakeOver()

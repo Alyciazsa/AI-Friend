@@ -111,6 +111,7 @@ namespace ITDFriend
                 else FriendMod.Log.Warning("The follower's skills can't change hits.");
                 Listening(true);
             }
+            try { NoiseLikeYours(who); } catch (Exception e) { FriendMod.Complain("Its noise: " + e.Message); }
             FriendMod.Log.Msg($"The follower is {NameOf(who)}, health {his.Value:0.#}/{his.MaxValue:0.#}");
         }
 

@@ -59,6 +59,8 @@ namespace ITDFriend
                 float side = SideOf(my, d); if (Waits(boss, false) || Other is { } o && Waits(o.CharacterTransform.position, true) || Me is { } m && Waits(m.CharacterTransform.position, true)) { d.ClosingSince = d.HoldSince = 0f; continue; }
                 bool Waits(Vector3 p, bool only) => LevelWith(p, d) && (Mathf.Abs(p.x - d.At.x) < DoorSpace || SideOf(p, d) != side && (!only || Mathf.Abs(p.x - d.At.x) < OthersNear));
                 if (Enemies().Any(e => e.Item1.CharacterTransform.position is var p && LevelWith(p, d) && Mathf.Abs(p.x - d.At.x) < 1.2f)) continue; // somebody stands in it
+                // Seen in play (30 December): both were in, a calm one came towards them, and the follower shut the door behind them. After that there was no way out of its sight any more.
+                if (!hides && Enemies().Any(e => e.Item1.CharacterTransform.position is var p && LevelWith(p, d) && SideOf(p, d) == side && Mathf.Abs(p.z) < .8f && Mathf.Abs(p.x - d.At.x) < 16f && !AlertName(e.Item2).Contains("Dormant") && ShutBetween(my, p) == null)) { d.ClosingSince = d.HoldSince = 0f; continue; }
                 var state = d.It.m_activeState; var use = state?.m_modeBehaviourSets?.ToArray().FirstOrDefault(s => s?.m_responses != null && s.m_responses.ToArray().Any(r => r?.TryCast<ChangeStateResponse>() != null)); if (use == null) continue;
                 if (d.ClosingSince == 0f) d.ClosingSince = now; if (now - d.ClosingSince > 5f) { d.LeaveAlone = now + 30f; continue; }
                 why = "closes the door"; float off = Mathf.Abs(my.x - (d.At.x + side * DoorSpace));

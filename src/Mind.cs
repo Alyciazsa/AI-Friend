@@ -464,6 +464,20 @@ namespace ITDFriend
             if (inputs != null) { *(float*)Keys = 0f; Keys[Sprint] = 0; }
         }
 
+        static float climbsUntil, climbsSince;
+        /// Seen in play (30 December): you crouched on a roof, the follower crouched too, got out of the window under you and never took hold of the edge: down again, up again, for ever. The game only lets those pull themselves up who stand.
+        /// So it stands up for the last steps before an edge that is higher than it can step.
+        static bool ClimbAhead(PathfindingPath path, Vector3 here)
+        {
+            var all = path.m_path; if (all == null) return false;
+            for (int i = 0; i < Mathf.Min(all.Count, 6); i++)
+            {
+                if (all[i] is not { FromNode: not null, ToNode: not null } c) continue; Vector3 a = c.FromNode.Position, b = c.ToNode.Position; if (Mathf.Abs(a.x - here.x) > 1.8f || Mathf.Abs(a.y - here.y) > 1.5f) continue;
+                if (b.y - a.y > 1.2f && Mathf.Abs(b.x - a.x) < .5f && c.AssociatedPermanentConnection?.m_traversableBy?.name is var by && (by == null || !by.Contains("Ladder") && !by.Contains("Stairs"))) return true;
+            }
+            return false;
+        }
+
         static void WalkTo(CharacterRoot who, Vector3 goal, float near, float startAgain, bool run, bool sneak)
         {
             if (resting && order == Order.Sneak && Covered(StateName())) { resting = false; FriendMod.Log.Msg($"Leaves its hiding place at {At(root.CharacterTransform.position)}: {why}."); return; } // nobody walks out of a hiding place: come out of it first
@@ -474,15 +488,21 @@ namespace ITDFriend
             else if (t0 - stuckSince > (order == Order.Sneak ? 2f : 1f)) { if (!sneak || MayStand(here)) uprightUntil = t0 + 1.6f; stuckSince = t0; ClearWay(here); }
             if (special) uprightUntil = 0f; // over it: down again at once, a standing step is heard
             if (t0 < uprightUntil && (!sneak || MayStand(here))) sneak = false;
+            if (sneak && t0 < climbsUntil) { if (special || MayStand(here) || t0 - climbsSince > 15f) sneak = false; else { StopWalking(); Keys[Sneak] = 1; climbsUntil = t0 + 1f; why = "waits to climb up"; return; } } else if (t0 >= climbsUntil) climbsSince = t0;
             if (!special) { Keys[Sneak] = (byte)(sneak ? 1 : 0); Keys[Sprint] = (byte)(run && !sneak && walking ? 1 : 0); }
             float away = who != null ? Apart(root, who) : Apart(root.CharacterTransform.position, goal); if (who != null && away < Near * 2f) toldTries = 0;
             if (!special && away <= (walking ? near : startAgain)) { if (walking) StopWalking(); noWaySince = 0f; return; }
             // a person's own place on the net, as the game's own following uses it: a bare position next to a ladder ends on the ladder itself
             var place = who == null ? null : PlaceOf(who); PathfindingPath path;
             ShortestPathResult found; CloseDeep(true); try { found = place != null ? s.GetPathWithId(pathId, out path, place, .3f, default) : s.GetPathWithId(pathId, out path, goal, .3f, default); } finally { CloseDeep(false); }
+            if (found != ShortestPathResult.PathFound && place != null && order == Order.Follow && who.CharacterTransform.position.y < here.y - 1f) // you let yourself down somewhere and nothing else leads there
+            {
+                dropToo = true; CloseDeep(true); try { if (s.GetPathWithId(pathId, out var after, place, .3f, default) == ShortestPathResult.PathFound && after != null) { found = ShortestPathResult.PathFound; path = after; } } finally { CloseDeep(false); dropToo = false; }
+            }
             if (!special && !leapWalks && (order is Order.Wait or Order.Hide or Order.Loot or Order.Open or Order.Sneak or Order.Attack || who != null && order == Order.Follow && RealStance(who) != null) && PlanLeap(here, goal, found == ShortestPathResult.PathFound, order == Order.Follow)) return;
             if (found != ShortestPathResult.PathFound && found != ShortestPathResult.FallbackPathFound || path == null) { if (noWaySince == 0f) noWaySince = Time.time; why += ", no way there"; if (!special) StopWalking(); return; }
             if (found == ShortestPathResult.PathFound) noWaySince = 0f; else { if (noWaySince == 0f) noWaySince = Time.time; why += ", only part of the way"; }
+            if (!special && ClimbAhead(path, here)) climbsUntil = t0 + 2.5f;
             t.UpdateCurrentPathfindingTraversalParams(new PathfindingTraversalParams(goal, 1f, new IReadOnlyPathfindingPath(path.Pointer), pathParameters));
             if (!t.TraversingPath) t.TryStartTraversing(); walkTried = Time.time;
             walking = true;
@@ -498,7 +518,7 @@ namespace ITDFriend
                 if (SleepsOutside(r)) continue; // left alone unless you send it there
                 var p = r.CharacterTransform.position; float toMe = Apart(my, p), toYou = Apart(you, p);
                 bool awake = Awake(e); float reach = awake ? (gun ? GunFar : FightAround) : sneaking || Hush(r) ? 0f : FightNear;
-                if (hit && toMe < FightNear && (awake || !Hush(r)) || toMe < reach && toYou < TooFar || awake && toYou < FightNear && toMe < TooFar) { float d = Mathf.Min(toMe, toYou + 1f); if (d < least) { least = d; best = r; } }
+                if (hit && toMe < FightNear && (awake || !Hush(r)) || toMe < reach && toYou < TooFar || awake && toYou < FightNear && toMe < TooFar) { if (!awake && ShutBetween(my, p) != null) continue; /* calm, and behind a shut door: leave it. Seen in a test: to and fro in front of a locked one */ float d = Mathf.Min(toMe, toYou + 1f); if (d < least) { least = d; best = r; } }
             }
             return best;
         }

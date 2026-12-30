@@ -6,6 +6,7 @@ using Il2CppDRS.Game.AI.Pathfinding;
 using Il2CppDRS.Game.Character;
 using Il2CppDRS.Database.Pathfinding;
 using Il2CppDRS.Pathfinding.Web;
+using Il2CppDRS.Database.Character.Wrappers;
 using UnityEngine;
 
 namespace ITDFriend
@@ -98,7 +99,7 @@ namespace ITDFriend
 
         // ---------- standing up while you sneak ----------
 
-        const float StandNear = 12f, StandDeep = 4f;
+        const float StandNear = 14f, StandDeep = 4f; // further away than this nobody hears a step or sees that far
         static float stayedLow;
 
         /// Seen in play (28 December): the follower could not go on for a second while sneaking, stood up to climb over whatever it was, and everybody heard it.
@@ -107,6 +108,7 @@ namespace ITDFriend
         {
             foreach (var (r, p) in Resting(here, null, StandNear))
             {
+                if (MindOf(r) is { } mind && !Notices(r, mind, p, here, false)) continue; // it neither hears steps from here nor looks this way
                 if (ShutBetween(here, p) != null && Mathf.Abs(p.x - here.x) > 3f) continue; // behind a shut door it may climb over things: it waited in front of a sofa for good
                 if (Time.time - stayedLow > 10f) { stayedLow = Time.time; FriendMod.Log.Msg($"Can't go on at {At(here)}, stays down: somebody is {Mathf.Abs(p.x - here.x):0} m away."); }
                 return false;
@@ -114,7 +116,7 @@ namespace ITDFriend
             return true;
         }
 
-        const float RunHeard = 12f; static float hushAt; static bool hushWas; static IntPtr hushFor;
+        const float RunHeard = 14f; static float hushAt; static bool hushWas; static IntPtr hushFor;
 
         /// Those who have noticed nobody yet or sleep, near enough to hear steps. Also the ones that lie outside, behind the playable part of the map: they wake up and come in.
         static IEnumerable<(CharacterRoot, Vector3)> Resting(Vector3 here, CharacterRoot but, float reach)
@@ -129,15 +131,18 @@ namespace ITDFriend
         /// Somebody other than that one would hear it run: stay down, no last steps at a run.
         static bool Hush(CharacterRoot but = null)
         {
-            var who = but?.Pointer ?? IntPtr.Zero; if (Time.time < hushAt && hushFor == who) return hushWas; hushAt = Time.time + .15f; hushFor = who; return hushWas = Resting(root.CharacterTransform.position, but, RunHeard).Any();
+            var who = but?.Pointer ?? IntPtr.Zero; if (Time.time < hushAt && hushFor == who) return hushWas; hushAt = Time.time + .15f; hushFor = who; var here = root.CharacterTransform.position;
+            return hushWas = Resting(here, but, RunHeard).Any(x => MindOf(x.Item1) is not { } mind || Notices(x.Item1, mind, x.Item2, here, true));
         }
 
         // ---------- ways that end in a bad fall ----------
 
-        const float DropMost = 4.5f;
+        const float DropLooked = 2f, HangsLower = 1.19f; // links that go down less are nothing to think about; whoever hangs out of a window has the feet that far below the floor (measured)
+        static bool dropToo;
         static PathfindingConnection[] deepLinks = Array.Empty<PathfindingConnection>(); static APathfindingTraversalFlags[] deepWas; static TraversalFlagsAsset nobody;
 
-        /// The game's net leads out of a window and lets go, 6 m and more on some maps, whoever does it lies on the ground after it. The follower finds its way as if these links were not there; everybody else keeps them.
+        /// The game's net leads out of a window and lets go, 6 m and more on some maps, whoever does it lies on the ground after it. What a fall costs is what the game's own table says. The follower finds its way as if the links that hurt were not there; everybody else keeps them.
+        /// Seen in play (30 December): you dropped from a window like that yourself and there was no other way after you. Then it does the same, if it can take it.
         static void FindDeep()
         {
             var l = new List<PathfindingConnection>(); var back = new List<Vector3>();
@@ -146,7 +151,7 @@ namespace ITDFriend
                     foreach (var c in w.m_connections) if (c?.m_traversableBy?.TryCast<TraversalFlagsAsset>() is { } g && (int)g.m_flags == 64 && c.m_fromNode != null && Mathf.Abs(c.m_fromNode.m_position.z) > .5f) back.Add(c.m_fromNode.m_position);
             foreach (var x in All<PathfindingWebInstance>())
                 if (x.gameObject.scene.IsValid() && x.m_webAsset is { } w)
-                    foreach (var c in w.m_connections) if (c != null && c.m_fromNode != null && c.m_toNode != null && c.m_hasSpecialTraversalVolumes && c.m_fromNode.m_position.y - c.m_toNode.m_position.y > DropMost
+                    foreach (var c in w.m_connections) if (c != null && c.m_fromNode != null && c.m_toNode != null && c.m_hasSpecialTraversalVolumes && c.m_fromNode.m_position.y - c.m_toNode.m_position.y > DropLooked
                         && c.m_traversableBy?.TryCast<TraversalFlagsAsset>() is { } f && (int)f.m_flags != -1 && ((int)f.m_flags & 28) != 0) l.Add(c);
             lanes = back.ToArray(); laneUntil = 0f; deepLinks = l.ToArray(); deepWas = new APathfindingTraversalFlags[l.Count];
             if (nobody == null) { nobody = ScriptableObject.CreateInstance<TraversalFlagsAsset>(); nobody.m_flags = 0; nobody.hideFlags = HideFlags.HideAndDontSave; }
@@ -156,29 +161,47 @@ namespace ITDFriend
             for (int i = 0; i < deepLinks.Length; i++)
             {
                 var c = deepLinks[i]; if (c == null) continue;
-                if (on) { deepWas[i] = c.m_traversableFlagsRuntime; c.m_traversableFlagsRuntime = nobody; } else c.m_traversableFlagsRuntime = deepWas[i];
+                if (on && MayFall(c.m_fromNode.m_position.y - c.m_toNode.m_position.y - HangsLower, dropToo)) { deepWas[i] = null; continue; }
+                if (on) { deepWas[i] = c.m_traversableFlagsRuntime; c.m_traversableFlagsRuntime = nobody; } else if (deepWas[i] != null) c.m_traversableFlagsRuntime = deepWas[i];
             }
+        }
+
+        /// Health that a fall of so many metres costs, by the table the game uses for its own people.
+        static float FallCosts(float metres)
+        {
+            if (metres <= 0f) return 0f; var set = root?.m_baseAttributes?.TryCast<HumanAttributes>()?.m_landingData?.m_landingDamageAsset?.m_quantz;
+            return set == null ? metres > 4f ? 999f : 0f : set.GetQuantzForValue(metres)?.m_damage?.MeanDamage ?? 0f;
+        }
+        /// A fall that costs nothing always. One that hurts only after you, and only when a third of its health is left after it.
+        static bool MayFall(float metres, bool afterYou)
+        {
+            float costs = FallCosts(metres); if (costs <= 0f) return true; if (!afterYou || status == null) return false; var life = status.m_model.m_health; return life.Value - costs >= life.MaxValue / 3f;
         }
 
         // ---------- hanging on an edge ----------
 
-        const float HangMost = 8f, DropSafe = 3.2f;
-        static float edgeSince; static bool edgeUp;
+        const float HangMost = 8f, FallSeen = 40f;
+        static float edgeSince; static bool edgeUp, edgeDown;
         static bool HangsOn(string state) => state.Contains("LedgeHang") || state.Contains("LedgeClimbing") || state.Contains("WindowHang");
 
         /// Seen in play (28 December): you let yourself down over an edge and climb up again, the follower did the first and not the second, hung there until the breath was gone and fell.
         /// So while you hang, the follower above waits. And whoever hangs pulls up when you are up there, when it is too deep to let go, or after some seconds. True: this decides.
+        /// Seen in play (30 December): at a low ledge the feet hang just over the ground, so whoever had dropped already and stood below counted as "up there", and the follower climbed up again.
         static bool WatchEdge(Vector3 my, Vector3 you, CharacterRoot me, string state, float now)
         {
             if (HangsOn(state))
             {
-                if (edgeSince == 0f) { edgeSince = now; edgeUp = false; }
-                if (now - edgeSince < .8f) return false;
+                if (edgeSince == 0f) { edgeSince = now; edgeUp = edgeDown = false; }
+                bool window = state.Contains("WindowHang"); if (now - edgeSince < .8f || window && !edgeUp && !state.Contains("WindowHangIdle") && now - edgeSince < 5f) return false; // on the way out of a window the body is still over the room, not over the place where it would come down
                 if (!edgeUp)
                 {
-                    bool deep = !Physics.Raycast(new Vector3(my.x, my.y, 0f), Vector3.down, DropSafe, ~0, QueryTriggerInteraction.Ignore), above = you.y > my.y - .3f && you.y < my.y + 4f && Mathf.Abs(you.x - my.x) < 4f && !HangsOn(Moves(me));
-                    if (!above && !deep && now - edgeSince < HangMost) return false;
-                    edgeUp = true; FriendMod.Log.Msg($"Hangs at {At(my)}, pulls up: {(above ? "you are up there" : deep ? "too deep to let go" : "long enough")}.");
+                    float fall = 999f; foreach (float side in new[] { 0f, -.6f, .6f }) if (Physics.Raycast(new Vector3(my.x + side, my.y + .1f, 0f), Vector3.down, out var ground, FallSeen, SeesThroughNot, QueryTriggerInteraction.Ignore) && (side == 0f || window && side * Facing(root) < 0f)) fall = Mathf.Min(fall, ground.distance - .1f); bool deep = !MayFall(fall, order == Order.Follow && you.y < my.y - 1f), above = you.y > my.y + .7f && you.y < my.y + 4f && Mathf.Abs(you.x - my.x) < 4f && !HangsOn(Moves(me));
+                    if (!above && !deep && now - edgeSince < HangMost)
+                    {
+                        if (!window || order != Order.Follow || you.y > my.y + .7f || ai.m_pathfindingSystem.TraversalHandler.CurrentState == PathfindingTraversalState.SpecialTraversal && now - edgeSince < 2f) return false;
+                        if (!edgeDown) FriendMod.Log.Msg($"Hangs at {At(my)}, lets go after you: {fall:0.0} m, costs {FallCosts(fall):0} health."); edgeDown = true; StopWalking(); Keys[Front] = Keys[Back] = Keys[JumpKey] = Keys[ClimbUp] = 0; holdJump = (now - edgeSince) % .4f < .2f; why = "lets go"; return true;
+                    }
+                    edgeUp = true; FriendMod.Log.Msg($"Hangs at {At(my)}, pulls up: {(above ? "you are up there" : deep ? $"{fall:0.0} m deep, costs {FallCosts(fall):0} health" : "long enough")}.");
                 }
                 StopWalking(); Keys[Front] = Keys[Back] = Keys[Sneak] = Keys[JumpKey] = 0; holdUp = true; why = "pulls up"; return true;
             }

@@ -34,7 +34,7 @@ using Il2CppDRS.Model.NPC;
 using Il2CppDRS.Static;
 using SerializableGuid = Il2CppDRS.SerializableGuid.SerializableGuid;
 
-[assembly: MelonInfo(typeof(ITDFriend.FriendMod), "AI Friend", "1.0.3", "AlyciaX")]
+[assembly: MelonInfo(typeof(ITDFriend.FriendMod), "AI Friend", "1.0.4", "AlyciaX")]
 [assembly: MelonGame("PikPok", "IntoTheDeadOurDarkestDays")]
 [assembly: HarmonyDontPatchAll]
 [assembly: System.Reflection.AssemblyMetadata("DeadTogether", "own")] // it keeps the two PCs the same by itself
@@ -55,7 +55,7 @@ namespace ITDFriend
             Log = LoggerInstance; ITDShared.Tools.Log = s => Log.Msg(s); ITDShared.Tools.Complain = Complain;
             ITDShared.Tongue.Start(System.IO.Path.Combine(MelonLoader.Utils.MelonEnvironment.ModsDirectory, "AI Friend"));
             Set.Load(); Friend.Patch(HarmonyInstance);
-            Log.Msg("AI Friend 1.0.3");
+            Log.Msg("AI Friend 1.0.4");
         }
 
         public override void OnUpdate() { try { Options.Update(); Friend.Update(); } catch (Exception e) { Complain("Update: " + e); } }
@@ -92,7 +92,7 @@ namespace ITDFriend
 
         internal static void Patch(HarmonyLib.Harmony h)
         {
-            PatchBag(h); PatchGuns(h); PatchLegs(h); PatchDown(h); PatchDeath(h); PatchHeal(h);
+            PatchBag(h); PatchGuns(h); PatchLegs(h); PatchNoise(h); PatchDown(h); PatchDeath(h); PatchHeal(h);
             PatchPress(h); PatchBond(h); PatchWalk(h);
             h.Patch(AccessTools.Method(typeof(AiBuddySystem), nameof(AiBuddySystem.LeaderIsValid)), new HarmonyMethod(AccessTools.Method(typeof(Friend), nameof(LeaderPrefix))));
             h.Patch(AccessTools.Method(typeof(AiEntityManager), nameof(AiEntityManager.Simulate)), new HarmonyMethod(AccessTools.Method(typeof(Friend), nameof(BeforeThinking))), new HarmonyMethod(AccessTools.Method(typeof(Friend), nameof(AfterThinking))));

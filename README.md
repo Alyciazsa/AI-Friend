@@ -7,7 +7,7 @@ Works alone in single player, and with two players together with [Dead Together]
 
 | | |
 |---|---|
-| Version | 1.0.3 ([changelog](CHANGELOG.md)) |
+| Version | 1.0.4 ([changelog](CHANGELOG.md)) |
 | Game version | 0.20.1 |
 | Download | [Nexus Mods](https://www.nexusmods.com/intothedeadourdarkestdays/mods/73) |
 | Mod loader | MelonLoader 0.7.5 with the .NET 6 Desktop Runtime x64 |

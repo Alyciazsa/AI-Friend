@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.4 (31 December 2026)
+
+With Dead Together both PCs need this version.
+
+**Fixed**
+- You dropped from a window, and your follower hung outside, climbed back in and started over, again and again. Now it hangs and drops after you.
+- Your follower was louder than you. The noise setting of the difficulty and a survivor's quiet skills only counted for the survivor you play. Now they count for your follower too: with noise set to half, its steps carry half as far.
+- Low ledges: your follower hung at the edge and climbed back up when you stood right below it. Now it lets go and lands next to you.
+- You crouched on a roof, your follower crouched too, and it climbed out of the window and back in without ever reaching you. Now it stands up for the climb.
+- Your follower shut the door behind you while a calm zombie was still in the room, and then had to hide on the zombie's side. Now it leaves that door open. When it needs to hide, it goes out, shuts the door from outside and peeks from there.
+- Sneak kills: when a zombie kept turning round, your follower went to and fro and never struck. Now it keeps going and throws its brick.
+- With Dead Together: player 2 did not see your follower throw a brick. Now both of you see it in the hand and flying.
+
+**Changed**
+- Falls: your follower knows what a fall costs, from the game's own numbers. It drops when it costs nothing. When it hurts, it only drops if you did it first, there is no other way to you, and at least a third of its health is left afterwards.
+- Your follower knows which zombies can really hear or see it. Before, it stayed crouched for every calm zombie within 12 metres.
+- Before a sneak kill your follower watches how fast that zombie walks and picks its moment by that.
+- Bricks: your follower aims between chest and head, and only throws once its arm points there.
+
 ## 1.0.3 (30 December 2026)
 
 With Dead Together both PCs need this version.
