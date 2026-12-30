@@ -7,10 +7,10 @@ namespace ITDFriend
     /// All numbers and keys of the mod. They are in UserData\MelonPreferences.cfg and in the settings window.
     static class Set
     {
-        internal static MelonPreferences_Entry<float> FollowerTimes, YouTimes, Loss, HelpLeast, HelpMost, HelpSeconds, HealSeconds, Crowd, Rounds, FoodMost, HealEvery, HealPerFood, HungerKept;
-        internal static MelonPreferences_Entry<string> TradeKey, HelpKey, HealKey, LootKinds; internal static MelonPreferences_Entry<bool> AutoLoot, AutoTools, CloseDoors, Bubbles;
+        internal static MelonPreferences_Entry<float> FollowerTimes, YouTimes, Loss, HelpLeast, HelpMost, HelpSeconds, HealSeconds, Crowd, Rounds, FoodMost, HealEvery, HealPerFood, HungerKept, Bricks;
+        internal static MelonPreferences_Entry<string> TradeKey, HelpKey, HealKey, LootKinds; internal static MelonPreferences_Entry<bool> AutoLoot, AutoTools, BringTools, CloseDoors, Bubbles;
 
-        internal static System.Collections.Generic.IEnumerable<MelonPreferences_Entry> All => new MelonPreferences_Entry[] { FollowerTimes, YouTimes, Loss, HelpLeast, HelpMost, HelpSeconds, HealSeconds, Crowd, Rounds, FoodMost, HealEvery, HealPerFood, HungerKept, TradeKey, HelpKey, HealKey, LootKinds, AutoLoot, AutoTools, CloseDoors, Bubbles };
+        internal static System.Collections.Generic.IEnumerable<MelonPreferences_Entry> All => new MelonPreferences_Entry[] { FollowerTimes, YouTimes, Loss, HelpLeast, HelpMost, HelpSeconds, HealSeconds, Crowd, Rounds, Bricks, FoodMost, HealEvery, HealPerFood, HungerKept, TradeKey, HelpKey, HealKey, LootKinds, AutoLoot, AutoTools, BringTools, CloseDoors, Bubbles };
 
         internal static void Load()
         {
@@ -24,6 +24,7 @@ namespace ITDFriend
             HealSeconds = c.CreateEntry("HealSeconds", 5f, "Seconds to heal somebody with a kit", validator: new ITDShared.Steps(1f, 10f, 1f));
             Crowd = c.CreateEntry("ZombiesBeforeShooting", 4f, "Zombies before shooting", "The follower takes the gun when at least this many zombies are after one of you.", validator: new ITDShared.Steps(1f, 10f, 1f));
             Rounds = c.CreateEntry("RoundsTaken", 10f, "Rounds taken along", "The least a follower with a gun takes from the storage.", validator: new ITDShared.Steps(5f, 50f, 5f));
+            Bricks = c.CreateEntry("BricksTaken", 2f, "Bricks taken along", "How many bricks a follower takes from the storage. 0 = only those found on the trip.", validator: new ITDShared.Steps(0f, 10f, 1f));
             FoodMost = c.CreateEntry("FoodHealsMost", 40f, "Health from the most filling food", "On a trip food heals too, 1 health per second. Other food gives less, by how filling it is. 0 = food does not heal.", validator: new ITDShared.Steps(0f, 100f, 5f));
             HealEvery = c.CreateEntry("SecondsPerHealth", 3f, "Seconds for 1 health", "On a trip you and the follower slowly heal. 0 = no slow healing.", validator: new ITDShared.Steps(0f, 15f, 1f));
             HealPerFood = c.CreateEntry("HealthPerHunger", 30f, "Health for 1 hunger", "How much slow healing one point of the hunger bar (it has 10) pays for.", validator: new ITDShared.Steps(5f, 50f, 5f));
@@ -31,6 +32,7 @@ namespace ITDFriend
             LootKinds = c.CreateEntry("Loot", "All", "What the follower takes", "All, or some kinds with a comma between them: " + string.Join(", ", ITDFriend.LootKinds.Names));
             AutoLoot = c.CreateEntry("AutoLoot", false, "Search boxes by itself", "When the follower comes past a box that nobody has looked into and no threat is near.");
             AutoTools = c.CreateEntry("AutoTools", false, "Use lockpicks and bolt cutters by itself", "On locked boxes it comes past. On a click it always uses them.");
+            BringTools = c.CreateEntry("BringTools", true, "Bring a lockpick and a bolt cutter", "One of each from the storage, if there is one. What is not used up comes back.");
             CloseDoors = c.CreateEntry("CloseDoors", true, "Close doors behind you", "When you have opened a door and are both through, the follower closes it.");
             Bubbles = c.CreateEntry("SpeechBubbles", true, "Speech bubbles", "The follower says what they are doing.");
             TradeKey = c.CreateEntry("KeyTrade", "T", "Key: trade, and ask somebody to follow you"); HelpKey = c.CreateEntry("KeyHelp", "E", "Key: help up"); HealKey = c.CreateEntry("KeyHeal", "H", "Key: heal");

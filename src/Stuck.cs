@@ -23,7 +23,8 @@ namespace ITDFriend
             return $"{(v == null ? "no place" : v.name + " " + ITDShared.Tools.Kind(v) + " " + At(v.transform.position))}, path {t.CurrentState}{(h == null ? "" : $" waits={h.m_awaitSpecialTraversalVolumeUse} stopping={h.m_isStoppingTraversal} tree={(h.m_activeBtRunner == null ? "none" : "runs")}")}, {StateName()} keys={Held()} axis={*(float*)Keys:0.0} at {At(root.CharacterTransform.position)}";
         }
 
-        static float walkTried = -9f, laneX, laneUntil, laneSide = 1f; const float laneFor = 3.8f; static Vector3[] lanes = Array.Empty<Vector3>();
+        static float climbUntil, climbAt, climbTo; static int climbKey;
+        static float stepX, stepUntil, walkTried = -9f, laneX, laneUntil, laneSide = 1f; const float laneFor = 3.8f; static Vector3[] lanes = Array.Empty<Vector3>();
 
         /// Every decision. Wants to go somewhere and does not move for some seconds: out of it, and find the way again from here. True: this decides.
         /// Measured on Fire Station No.8: stairs are 1.5 to 2 m further back than the floor. Whoever is back there and has run a little past the first step finds no key to press: the walker looks at the place in front, is already level with it and stands still for good.
@@ -41,9 +42,34 @@ namespace ITDFriend
                 }
             }
             else if (laneUntil > 0f) { laneUntil = 0f; Keys[Front] = 0; }
+            if (now < climbUntil)
+            {
+                bool over = state.Contains("Vault");
+                if (over || fighting || hers != null || !state.Contains("Grounded")) { climbUntil = 0f; if (over) { hangsTries = 0; FriendMod.Log.Msg($"Climbs over after {now - climbAt:0.0} s."); } }
+                else { StopWalking(); Keys[Sprint] = Keys[Front] = Keys[Back] = 0; holdAxis = climbTo; if ((now - climbAt) % .4f < .2f) { if (climbKey == JumpKey) holdJump = true; else holdUp = true; } why = "climbs over"; return true; }
+            }
+            if (now < stepUntil)
+            {
+                if (fighting || hers != null || !state.Contains("Grounded") || Mathf.Abs(stepX - here.x) < .12f) stepUntil = 0f;
+                else { StopWalking(); holdAxis = Mathf.Sign(stepX - here.x) * .4f; Keys[Sprint] = 0; why = "steps to the ladder"; return true; }
+            }
             var t = ai?.m_pathfindingSystem?.TraversalHandler; var h = t?.TryCast<PathfindingTraversalHandler>();
             if (h == null || fighting || hers != null || LeapNow || !walking || now - walkTried > .5f || state.Contains("Interacting")) { hangsSince = 0f; return false; }
             if (hangsSince == 0f || (here - hangsAt).sqrMagnitude > .01f) { if ((here - hangsAt).sqrMagnitude > 1f) hangsTries = 0; hangsAt = here; hangsSince = now; return false; }
+            // Seen in the game's own steps: at a window or a table its walker turns, presses the key a single time and then waits for the climb. That press gets lost at times, and it waited for good. So: towards it and press again, like a player.
+            if (now - hangsSince > .6f && now > climbUntil + 1.5f && h.m_awaitSpecialTraversalVolumeUse && t.CurrentState == PathfindingTraversalState.SpecialTraversal && state.Contains("Grounded")
+                && t.SpecialTraversalVolume?.TryCast<Component>() is { } w && ITDShared.Tools.Kind(w).StartsWith("VaultSpecial") && Mathf.Abs(w.transform.position.x - here.x) is > .1f and < 1.6f)
+            {
+                climbTo = Mathf.Sign(w.transform.position.x - here.x); climbKey = KeyOver(here); climbAt = now; climbUntil = now + 2f; FriendMod.Log.Msg($"Waits {Mathf.Abs(w.transform.position.x - here.x):0.0} m beside a window or a table: climbs over by itself."); return true;
+            }
+            // Measured on two maps: at the top of a ladder it sometimes stops a step beside it, too far to reach it, and stays for 12 seconds. So: that step.
+            if (hangsTries < 2 && now - hangsSince > .7f && now > stepUntil + 2f && state.Contains("Grounded") && Mathf.Abs(here.z) < .3f && ladders != null)
+                foreach (var l in ladders)
+                {
+                    if (l == null || !Climbable(l) || l.m_upConnection is not { m_fromNode: { } a, m_toNode: { } b }) continue; var up = a.m_position.y > b.m_position.y ? a.m_position : b.m_position;
+                    if (Mathf.Abs(up.y - here.y) > .6f || Mathf.Abs(up.x - here.x) is > 1.8f or < .12f) continue;
+                    stepX = up.x; stepUntil = now + 1.5f; hangsTries++; h.m_awaitSpecialTraversalVolumeUse = false; FriendMod.Log.Msg($"Stands {Mathf.Abs(up.x - here.x):0.0} m beside the ladder: one step to it."); return true;
+                }
             if (now - hangsSince < (hangsTries == 0 && Mathf.Abs(here.z) > .5f ? 1f : HangsAfter)) return false;
             if (Peeks() && doorsHere.Where(d => d.It.m_model != null && !d.Look.IsDoorOpen && LevelWith(here, d) && Mathf.Abs(d.At.x - here.x) < 1.3f).OrderBy(d => Mathf.Abs(d.At.x - here.x)).FirstOrDefault() is { } held && Pushes(held, here, now)) return true; // still leans on the door it wants to go through
             FriendMod.Log.Msg($"Stuck, goes on by itself ({++hangsTries}): {PlaceText(t)}"); hangsSince = now;
@@ -55,6 +81,7 @@ namespace ITDFriend
             }
             return false;
         }
+        static float backFor = -1f;
         static void FreeWalker(IPathfindingTraversalHandler t, PathfindingTraversalHandler h, int step)
         {
             Keys[Front] = Keys[Back] = Keys[Sprint] = Keys[JumpKey] = Keys[ClimbUp] = 0; StopWalking();
@@ -64,6 +91,8 @@ namespace ITDFriend
             // nothing helped: next to you, as after a fall out of the map
             string yours = Moves(you); if (!yours.Contains("Grounded") || Moves(root).Contains("Climbing")) return;
             hangsTries = 0; root.Motor.BaseVelocity = Vector3.zero; root.Motor.SetPosition(you.CharacterTransform.position + new Vector3(0f, .05f, 0f), true); FriendMod.Log.Msg("Could not get out of it, now next to you.");
+            // The same order a second time: there is no way to that one. Say so, instead of trying for ever.
+            if (order is Order.Attack or Order.Sneak) { if (backFor == orderAt) { FriendMod.Log.Msg("No way to it: gives the order back."); Speak(Talk.NoWay, 3f); Give(Order.Follow); target = null; } else backFor = orderAt; }
         }
 
 
@@ -78,6 +107,7 @@ namespace ITDFriend
         {
             foreach (var (r, p) in Resting(here, null, StandNear))
             {
+                if (ShutBetween(here, p) != null && Mathf.Abs(p.x - here.x) > 3f) continue; // behind a shut door it may climb over things: it waited in front of a sofa for good
                 if (Time.time - stayedLow > 10f) { stayedLow = Time.time; FriendMod.Log.Msg($"Can't go on at {At(here)}, stays down: somebody is {Mathf.Abs(p.x - here.x):0} m away."); }
                 return false;
             }

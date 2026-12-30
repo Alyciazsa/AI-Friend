@@ -25,7 +25,7 @@ namespace ITDFriend
         /// You leave the map (the first thing the game does then is to tidy up the list of the people there). A follower who still lies there is left behind: dead, with the bag.
         static void LeavingPrefix()
         {
-            if (hers is not { } f || Coop) return;
+            if (Coop) return; if (hers is not { } f) { if (Here && status.m_model.m_health.Value > 0f && who != null && wentOut.Follower != null && Same(who.m_guid, wentOut.Follower.m_guid)) BothHome(); return; }
             try
             {
                 FriendMod.Log.Msg($"{NameOf(f.Who)} was left behind."); hers = null; var body = f.Body; Dies(f); askDeathAt = 0f; carried = null; unpacked = true;

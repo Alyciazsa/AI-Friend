@@ -1,3 +1,4 @@
+using Il2CppDRS.Database.Damage;
 using System;
 using System.Linq;
 using HarmonyLib;
@@ -143,10 +144,10 @@ namespace ITDFriend
             if (who.m_inventory != null) { who.m_inventory.RefreshItemsFromModel(); who.m_inventory.TransferAllToOther(Bag, false); }
             if (Home is not { } home) { FriendMod.Log.Warning("No storage found."); return; }
             var rnd = new System.Random();
-            var melee = new System.Collections.Generic.List<(SerializableGuid Item, float Skill)>(); var guns = new System.Collections.Generic.List<(SerializableGuid Item, SerializableGuid Ammo, int Full)>();
+            var melee = new System.Collections.Generic.List<(SerializableGuid Item, float Skill, float Hurts)>(); var guns = new System.Collections.Generic.List<(SerializableGuid Item, SerializableGuid Ammo, int Full)>();
             foreach (var s in Stacks(home).ToArray())
             {
-                if (Weapon(s) is { } w) melee.Add((s.ItemId, Skill(who, WeaponNamed(w.m_equipmentId))));
+                if (Weapon(s) is { } w) { var kind = WeaponNamed(w.m_equipmentId); melee.Add((s.ItemId, Skill(who, kind), Blow(kind).Hurts)); }
                 else if (Held(s, Hold.Gun) is { } g && AmmoOf(g.m_equipmentId) is { } a && home.CountTotal(a.m_ammoItemRequirement.Guid) >= Rounds) guns.Add((s.ItemId, a.m_ammoItemRequirement.Guid, a.m_ammoCapacity));
             }
             int want = 2, seen = melee.Count; string took = "";
@@ -155,11 +156,18 @@ namespace ITDFriend
                 var g = guns[rnd.Next(guns.Count)]; int shots = Mathf.Min(home.CountTotal(g.Ammo), Mathf.Max(Rounds, 2 * g.Full));
                 if (Take(home, g.Item, 1)) { want = 1; Take(home, g.Ammo, shots); took += $" {ItemName(g.Item)} + {Bag.CountTotal(g.Ammo)}x{ItemName(g.Ammo)}"; }
             }
-            for (; want > 0 && melee.Count > 0; want--)
+            // The best weapon first, then a random one, both of the kind it is good at. Only when there is no second one of that kind: any other.
+            bool first = true;
+            while (want > 0 && melee.Count > 0)
             {
-                float best = melee.Max(m => m.Skill); var good = melee.Where(m => m.Skill >= best - .001f).ToArray(); var pick = good[rnd.Next(good.Length)];
-                melee.Remove(pick); if (Take(home, pick.Item, 1)) took += " " + ItemName(pick.Item); else want++;
+                float top = melee.Max(m => m.Skill); var good = melee.Where(m => m.Skill >= Mathf.Min(top, 1f) - .001f).ToArray();
+                var pick = first ? good.OrderByDescending(m => m.Skill).ThenByDescending(m => m.Hurts).First() : good[rnd.Next(good.Length)];
+                if (first) melee.RemoveAll(m => Same(m.Item, pick.Item) && melee.Any(o => !Same(o.Item, pick.Item) && o.Skill >= Mathf.Min(top, 1f) - .001f)); melee.Remove(pick);
+                if (Take(home, pick.Item, 1)) { took += $" {ItemName(pick.Item)} (skill {pick.Skill:0}, {pick.Hurts:0} a second)"; want--; first = false; }
             }
+            if (Set.BringTools.Value) foreach (var tool in new[] { "Lockpick", "BoltCutters" }) // for locked boxes and doors
+                if (Stacks(home).ToArray().FirstOrDefault(s => s != null && !s.IsEmpty() && ItemName(s.ItemId) == tool) is { } t && Take(home, t.ItemId, 1)) took += " " + tool;
+            took += PackBricks(home);
             FriendMod.Log.Msg($"{NameOf(who)} takes from the storage:{(took == "" ? " nothing" : took)} (it has {seen} melee weapons, {guns.Count} guns with ammo)");
         }
 
@@ -176,6 +184,45 @@ namespace ITDFriend
                 if (best < 0) break; from.TransferSingleToOther(best, Bag, false); if (Bag.CountTotal(item) == had) { FriendMod.Log.Warning("The storage did not give " + ItemName(item)); break; }
             }
             return Bag.CountTotal(item) > before;
+        }
+
+        static float ReachOf(ADamageableFinderDefinition f) => f.m_originOffsetByDirection + (f.TryCast<CapsuleDamageableFinderDefinition>() is { } c ? c.m_lengthInDamageDirection : f.TryCast<SphereDamageableFinderDefinition>() is { } r ? r.m_sphereRadius : f.TryCast<LineDamageableFinderDefinition>() is { } l ? l.m_distance : 0f);
+
+        /// The first of its normal swings: how far, and how long until it lands.
+        static (float Far, float Lands) FirstSwing(WeaponDefinition w)
+        {
+            foreach (var mode in w.m_modes ?? new(0))
+            {
+                float far = 0f, lands = 0f;
+                foreach (var p in mode?.m_weaponComponentDefinitions ?? new(0))
+                {
+                    if (p?.TryCast<CharacterMeleeAttackComponentDefinition>()?.m_meleeAttackData is { } m) lands = m.m_timeToDamage;
+                    if (p?.TryCast<DamageApplicationComponentDefinition>() is { m_targetFinder: { } f } d && d.m_damageProvider?.TryCast<FactionBasedDamageDefinition>() != null) far = ReachOf(f);
+                }
+                if (far > 0f && lands > 0f) return (far, lands);
+            }
+            return (0f, 0f);
+        }
+
+        /// What a weapon does in a fight, from the game's own data: how far every one of its normal swings reaches, how much damage a second it does to a zombie, how many one swing hits.
+        /// The swings that only knock somebody back belong to a skill and don't count.
+        static (float Far, float Hurts, int Many) Blow(WeaponDefinition w)
+        {
+            float far = 99f, hit = 0f, takes = 0f; int many = 0;
+            foreach (var mode in w.m_modes ?? new(0))
+            {
+                float reach = -1f, time = 0f, does = 0f; int max = 0;
+                foreach (var p in mode?.m_weaponComponentDefinitions ?? new(0))
+                {
+                    if (p?.TryCast<CharacterMeleeAttackComponentDefinition>()?.m_meleeAttackData is { } m) time = m.m_timeToDamage + m.m_damageToEarlyCancelDuration;
+                    if (p?.TryCast<DamageApplicationComponentDefinition>() is not { m_targetFinder: { } f } d || d.m_damageProvider?.TryCast<FactionBasedDamageDefinition>() is not { } x) continue;
+                    reach = ReachOf(f);
+                    does = x.m_defaultDamageDefinition?.MeanDamage ?? 0f; max = f.m_maxTargets;
+                }
+                if (reach < 0f || time <= 0f || time > 1.6f) continue;
+                far = Mathf.Min(far, reach); hit += does; takes += time; many = Mathf.Max(many, max);
+            }
+            return takes == 0f ? (0f, 0f, 0) : (far, hit / takes, many);
         }
 
         /// How much better than normal somebody hits with a weapon: all traits that change its damage, chance to kill or knock down.

@@ -47,7 +47,7 @@ namespace ITDFriend
                 var place = G(t.m_assignmentModule.Cast<Il2CppDRS.Game.Environment.Interactable.Module.AssignmentModule.InteractableAssignmentModule>().m_parent.Guid).ToByteArray();
                 foreach (var j in jobs) if (j.AsSpan(16, 16).SequenceEqual(place)) // the other player's new follower walks there on this PC too
                     foreach (var p in game.m_playableCharacterManager.m_survivorIdToCharacterRoots) if (G(p.Key).ToByteArray().AsSpan().SequenceEqual(j.AsSpan(0, 16)) && !Sent(p.Key) && game.m_survivorManager.GetSurvivorById(p.Key) is { } who && !(WorksAt(who, out var at) && G(at).ToByteArray().AsSpan().SequenceEqual(place))) GoesToTable(who, p.Value);
-                if (jobs.Any(j => j.AsSpan(16, 16).SequenceEqual(place) && j[32] >= t.m_assignmentModule.SlotCount)) { addPlace = true; try { CountPlaces(t); } finally { addPlace = false; } }
+                int last = jobs.Where(j => j.AsSpan(16, 16).SequenceEqual(place)).Select(j => (int)j[32]).DefaultIfEmpty(-1).Max(); if (last >= t.m_assignmentModule.SlotCount && last < 16) { needPlaces = last + 1; try { CountPlaces(t); } finally { needPlaces = 0; } }
             }
             catch (Exception e) { FriendMod.Complain("The follower's place: " + e); }
         }

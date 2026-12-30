@@ -58,6 +58,7 @@ namespace ITDFriend
             {
                 // Only while the follower is there. After its trip what is left of it is old: a zombie that dies on your next one has nothing to do with it.
                 if (__0 == null || __instance == null || !Here || !Leads || status == null || __instance.Pointer != status.Pointer) return;
+                if (status.m_immunityStatus?.IsDamageImmune(__0) == true) return; // in a dodge: the game turns this hit away, so the survivor's own body must not get it either
                 float full = __0.m_damageAmount;
                 if (Friend.who is { m_model.m_health: { } life } he) // the survivor's own body takes the hit, with armour, traits, injuries and difficulty; the NPC's shows the same
                 {

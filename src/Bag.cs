@@ -86,12 +86,22 @@ namespace ITDFriend
             foreach (var s in Stacks(Bag))
             {
                 var w = Held(s, kind); if (w == null || kind == Hold.Gun && Bag.CountTotal(AmmoOf(w.m_equipmentId).m_ammoItemRequirement.Guid) + LoadedIn(s) == 0) continue; // a gun without ammo stays in the bag
-                var g = G(w.m_guid); now.Add(g); first ??= w; if (hands.IsEquipped(w.Cast<IEquippableInstance>())) inHand = w;
-                if (!seen.Contains(g)) fresh = w;
+                var g = G(w.m_guid); now.Add(g); if (first == null || kind == Hold.Melee && Hurts(w) > Hurts(first)) first = w; if (hands.IsEquipped(w.Cast<IEquippableInstance>())) inHand = w;
+                if (!seen.Contains(g) && (fresh == null || seen.Count > 0 || kind == Hold.Gun || Hurts(w) > Hurts(fresh))) fresh = w; // several at once, at the start of a trip: the best one
             }
             seen = now; var take = fresh ?? inHand ?? first; if (take == null || take.Pointer == inHand?.Pointer) return;
+            FriendMod.Log.Msg($"Takes out {WeaponNamed(take.m_equipmentId)?.name ?? "a weapon"}{(inHand == null ? "" : " instead of " + WeaponNamed(inHand.m_equipmentId)?.name)}{(fresh != null ? ", new in the bag" : "")}.");
             hands.EquipOrUnequip(take.Cast<IEquippableInstance>());
         }
+        /// In the middle of a fight the weapon broke: out with the next one, between two swings.
+        static bool EmptyHanded()
+        {
+            string state = StateName(); if (state.Contains("Melee") || state.Contains("Execut") || state.Contains("Struggle") || Bag == null || root?.m_equipment == null) return false; bool has = false;
+            foreach (var s in Stacks(Bag)) if (Weapon(s) is { } w) { if (InHand(w)) return false; has = true; }
+            if (has) FriendMod.Log.Msg("The weapon is gone: takes the next one."); return has;
+        }
+        static bool InHand(EquippableItemComponentModel w) => root.m_equipment.IsEquipped(w.Cast<IEquippableInstance>());
+        static float Hurts(EquippableItemComponentModel w) => WeaponNamed(w.m_equipmentId) is { } kind ? (who == null ? 0f : 1000f * Skill(who, kind)) + Blow(kind).Hurts : 0f;
         static int LoadedIn(InventoryStackModel s) { foreach (var c in s.m_itemModel.m_componentModels) if (c?.TryCast<LoadedAmmoComponentModel>() is { } l) return l.LoadedAmmo; return 0; }
         static System.Collections.Generic.HashSet<Guid> known = new(), knownGuns = new();
 
@@ -141,7 +151,7 @@ namespace ITDFriend
             if (bagOpen && FlowManager.Instance is { IsTransitioning: false } f && f.ActiveState?.name != "Loot" && Time.realtimeSinceStartup - openedAt > 2f) bagOpen = false;
             if (bagWasOpen && !bagOpen) { Arm(); FriendMod.Log.Msg("Bags closed."); }
             bagWasOpen = bagOpen; if (bagOpen) NameBag();
-            if (Here && !bagOpen && !fighting && Time.time > nextArm) { nextArm = Time.time + 1f; Arm(); }
+            if (Here && !bagOpen && Time.time > nextArm && (!fighting || EmptyHanded())) { nextArm = Time.time + (fighting ? .3f : 1f); Arm(); }
         }
         static bool bagWasOpen; static float openedAt;
 
@@ -194,7 +204,7 @@ namespace ITDFriend
                         var box = new Inventory(home.m_owner ?? You?.m_inventory?.m_owner, m, home.m_balancing, home.m_configs, home.m_cyclesPassedProvider, false, home.m_settingsController, home.m_transferRule, false); box.RefreshItemsFromModel();
                         FriendMod.Log.Msg("A friend brings home " + Items(box)); box.TransferAllToOther(home, false);
                     });
-                    coming.Clear(); carried = null; unpacked = true; return;
+                    if (wentOut.Follower is { } f && coming.ContainsKey(G(BodyOf(f)))) BothHome(); coming.Clear(); carried = null; unpacked = true; return;
                 }
                 carried = null;
                 unpacked = true; KeepOwnWeapon(bag);
@@ -215,6 +225,7 @@ namespace ITDFriend
             return $"friend {Items(Bag)}\nyou {(game.m_survivorManager.TryGetSurvivorFromCharacterRoot(Me, out var who) ? Items(who.m_inventory) : "-")}\nholds{held}";
         }
 
-        static string ItemName(SerializableGuid g) => All<Il2CppDRS.SerializableGuid.ScriptableObjectGuidProvider>().FirstOrDefault(x => Same(x.Guid, g))?.name ?? "?";
+        static readonly System.Collections.Generic.Dictionary<Guid, string> thingNames = new();
+        static string ItemName(SerializableGuid g) => thingNames.TryGetValue(G(g), out var n) ? n : All<Il2CppDRS.SerializableGuid.ScriptableObjectGuidProvider>().FirstOrDefault(x => Same(x.Guid, g))?.name is { } found ? thingNames[G(g)] = found : "?";
     }
 }

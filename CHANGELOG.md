@@ -1,5 +1,55 @@
 # Changelog
 
+## 1.0.3 (30 December 2026)
+
+With Dead Together both PCs need this version.
+
+**New**
+- Follower pairs. Every scavenger can bring their own follower. Choose the scavenger, hold T next to another survivor and pick Yes. Before, only one follower could come.
+- Works with mods that let you send more scavengers, for example Better Scavenging. With 3 scavengers and enough survivors you get up to 3 pairs.
+- Friendship. When a scavenger and their follower both come home alive, they get along a little better. It uses the game's own friendship.
+- Your follower hides behind counters, under windows and at wall corners while it waits for a zombie to turn around. It picks a side where the zombie can't see it. When the zombie turns away, it climbs over or through and kills quietly.
+- Your follower now walks in behind you at the start of a trip instead of just standing there.
+- Your follower brings 1 lockpick and 1 bolt cutter on every trip if your storage has them. Tools they don't use come back home. You can turn this off in F10 under Searching.
+- Your follower dodges. It presses dodge just before a hit lands, with the same short protection and the same stamina cost as you. With zombies on both sides it runs to the side with fewer of them and pushes its way out.
+- Your follower throws bricks. It takes some along from your storage and picks up bricks it finds on the trip. Then it runs in and finishes the zombie on the ground. In F10 under Fighting you choose how many come from home, 0 to 10. With 0 it only uses bricks it finds. Bricks it doesn't throw go back into your storage.
+- Middle click on a locked door, a roller door, a hatch or a vent: your follower goes there, uses the lockpick or the bolt cutters it needs, and opens it. Without the right tool it tells you what is missing.
+- Against big zombies in heavy armour it waits for the hit, dodges and then strikes. When it is too tired to dodge, it takes a few steps back until it has its stamina back.
+- With a wall behind it, your follower dodges past the zombies to the free side. If it can climb over what is behind it, it climbs over instead.
+- It fights until it goes down and no longer runs back and forth when it is hurt.
+- It uses the reach of its weapon. With a halberd or a saber it strikes before the zombie gets close enough to bite. With a knife it lets it come closer.
+- When its weapon breaks in the middle of a fight, it takes out the next one right away.
+- The Day Log shows it when a scavenger and their follower get along better after a trip.
+
+**Changed**
+- Weapons from your storage: the best melee weapon and a random one, both of the kind your follower is good at. A follower who can shoot still takes a gun and one melee weapon.
+- Sneak kill through a door: your follower holds the door open a crack, waits until the zombie turns away and then goes in. If the zombie walks far behind the door, your follower goes in and waits closer to it.
+- It goes in only when the other zombies nearby can't see or hear it. If it is too risky, it says so and comes back to you.
+- Searching works like yours, step by step: open the lock, open the door, then hold the search circle and take one thing after another.
+- Jumping over a gap to a quiet kill: it jumps from the crouch, lands and crouches again, so the zombie doesn't hear it.
+- Long rooms: if you give the order while the zombie walks away and there is enough time, your follower goes in at once.
+- After a quiet kill it goes on with the next calm zombie close by.
+- Sleeping zombies outside the playable area are left alone unless you order it.
+
+**Fixed**
+- After a quiet kill your follower stood up, ran back to you and woke other zombies. It now stays crouched on the way back.
+- Your follower opened and closed the same door again and again.
+- Your follower pushed forever against a locked door.
+- Your follower did not use a ladder you had just pulled down.
+- Your follower got stuck at a window or a table and did not climb over.
+- Your follower took things out of a locked car without a lockpick. The car now has to be opened first.
+- Your follower walked into an open skylight and fell instead of jumping to the other side.
+- Your follower could get stuck in its hiding place and not finish the order.
+- Your follower followed a zombie that fell through a hole in the floor.
+- Sent to a zombie it can never reach, your follower kept trying forever. Now it tells you and comes back.
+- Your follower ran away from a group of zombies and left them all on you. It now fights next to you and only rests when no zombie is on you.
+- Your follower backed up to an open skylight or a ledge during a fight and hung there. It now keeps its distance from edges.
+- At the start of a fight your follower sometimes changed to a worse weapon from its bag.
+- Small stutters whenever the mod looked up a weapon.
+- The floating text above things was thin and small. It is big and bold again.
+- A cut-off date stayed at the bottom left of the screen.
+- An error in the log when a trip started.
+
 ## 1.0.2 (29 December 2026)
 
 With Dead Together both PCs need this version.

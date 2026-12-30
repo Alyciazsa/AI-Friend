@@ -65,7 +65,7 @@ namespace ITDFriend
                 if (Mathf.Abs(my.x - d.At.x) < .6f || off > .55f) { d.HoldSince = 0f; WalkTo(null, new Vector3(d.At.x + side * DoorSpace, my.y, my.z), .3f, .5f, !sneaking && off > RunFrom, sneaking); return true; }
                 StopWalking(); Keys[Sneak] = (byte)(sneaking ? 1 : 0); if (d.HoldSince == 0f) d.HoldSince = now;
                 var done = Press(d.It, now); if (done == Pressed.Holding) return true;
-                FriendMod.Log.Msg($"Closes the door at {At(d.At)}{(done == Pressed.No ? " without the button: " + StateName() : "")}."); d.LeaveAlone = now + 3f; if (done == Pressed.No) Use(d.It, state, use); return true;
+                FriendMod.Log.Msg($"{(done == Pressed.No ? "The use button does nothing at the door" : "Closes the door")} at {At(d.At)}{(done == Pressed.No ? ": " + StateName() : "")}."); d.LeaveAlone = now + 3f; return true;
             }
             return false;
         }

@@ -27,6 +27,8 @@ Search boxes by themselves : ค้นกล่องเอง
 When they come past a box that nobody has looked into, and no threat is near. Also while you sneak. : เมื่อเดินผ่านกล่องที่ยังไม่มีใครค้นและไม่มีภัยอยู่ใกล้ๆ ตอนย่องก็ค้นด้วย
 Also use up lockpicks and bolt cutters : ใช้เครื่องมือเปิดกล่องล็อกเอง
 For locked boxes they search by themselves. When you click a locked box they always use a tool from their bag. : สำหรับกล่องล็อกที่ไปค้นเอง ส่วนกล่องล็อกที่คุณคลิก จะใช้เครื่องมือในกระเป๋าเสมอ
+Bring a lockpick and a bolt cutter : พกเครื่องมือเปิดล็อกไปด้วย
+One of each on every trip, if your storage has them. They open locked things with them. What they don't use comes back home. : พกไปอย่างละ 1 ชิ้นทุกทริป ถ้าในคลังมี แล้วใช้เปิดของที่ล็อกอยู่ ชิ้นที่ไม่ได้ใช้จะเอากลับบ้าน
 What they take : ของที่ให้เก็บ
 Only what is ticked goes into their bag, the rest stays in the box. Mission items are always left for you. : เก็บเฉพาะของที่ติ๊กไว้ ที่เหลือทิ้งไว้ในกล่อง ส่วนไอเทมภารกิจจะเหลือไว้ให้คุณเสมอ
 Fighting : การต่อสู้
@@ -34,6 +36,8 @@ Zombies before the gun is used : จำนวนซอมบี้ก่อน�
 They take the gun when at least this many zombies are after one of you. : จะใช้ปืนเมื่อมีซอมบี้ไล่ตามพวกคุณอย่างน้อยเท่านี้
 Rounds taken along : กระสุนที่พกไป
 The least a companion with a gun takes from the storage. : จำนวนกระสุนขั้นต่ำที่เพื่อนร่วมทางที่มีปืนหยิบไปจากที่เก็บของ
+Bricks taken along : อิฐที่พกไป
+How many they take from the storage for every trip. A brick knocks a zombie down and makes little noise, then they run in and finish it. At 0 they only throw bricks they find on the way. : จำนวนอิฐที่เพื่อนร่วมทางหยิบจากที่เก็บของทุกครั้งที่ออกไป อิฐทำให้ซอมบี้ล้มและเสียงเบา จากนั้นเพื่อนจะวิ่งเข้าไปจัดการ ถ้าตั้งเป็น 0 จะขว้างเฉพาะอิฐที่เจอระหว่างทาง
 Companion: temporary health : เพื่อน: พลังชีวิตชั่วคราว
 How many times the full health they have while they lie on the ground. : ตอนล้มอยู่ เพื่อนร่วมทางมีพลังชีวิตเป็นกี่เท่าของพลังชีวิตเต็ม
 You: temporary health : คุณ: พลังชีวิตชั่วคราว
@@ -45,11 +49,15 @@ Hold it next to your companion when they are down. : กดค้างใกล
 
 # Asking somebody to come along
 Follower : เพื่อนร่วมทาง
-{0} is your follower. : {0} เป็นเพื่อนร่วมทางของคุณ
+{0} is {1}'s follower. : {0} เป็นเพื่อนร่วมทางของ {1}
+Should {0} go with {1} instead? : ให้ {0} ไปกับ {1} แทนไหม?
+Came home safely from a trip together. : ออกไปหาของด้วยกันแล้วกลับบ้านอย่างปลอดภัย
+{0} and {1} get along better now. : {0} กับ {1} สนิทกันมากขึ้น
+{0} is a follower already. : {0} เป็นเพื่อนร่วมทางของคนอื่นอยู่แล้ว
 Should {0} stay at home instead? : จะให้ {0} อยู่ที่หลบภัยแทนไหม?
 Stay home : ให้อยู่ที่นี่
 Come with me : ไปด้วยกัน
-Do you want {0} to be your follower on this scavenging trip? : จะชวน {0} ออกไปหาของด้วยกันไหม?
+Do you want {0} to be {1}'s follower on this scavenging trip? : ให้ {0} ออกไปหาของกับ {1} ไหม?
 {0} stays at home then. : {0} จะอยู่ที่หลบภัยแทน
 {0} stops the current job. : {0} จะหยุดงานที่ทำอยู่
 The host picks the follower. : โฮสต์เป็นคนเลือกเพื่อนร่วมทาง
@@ -68,6 +76,7 @@ Help them up : ช่วยพยุงขึ้น
 Kill it quietly : ลอบฆ่า
 Attack : โจมตี
 Search this : ค้นตรงนี้
+Open this : เปิดตรงนี้
 Hide here : ซ่อนตรงนี้
 Wait here : รอตรงนี้
 Come back : กลับมา
@@ -344,3 +353,13 @@ Less filling food gives less. : อาหารที่อิ่มน้อย
 [Watched, gentle woman] : เสี่ยงไปค่ะ มันจ้องประตูอยู่ | อันตรายค่ะ มันมองมาทางนี้
 [Watched, lively woman] : เสี่ยงไปน้า มันจ้องประตูอยู่ | ไม่เอา มันมองมาทางนี้
 [Watched, older woman] : อย่าเลยลูก มันจ้องประตูอยู่ | เสี่ยงไปจ้ะ มันมองมาทางนี้
+
+# NoWay (English: I can't get there. | There's no way through.)
+[NoWay, tough man] : ไปไม่ถึงว่ะ | ไม่มีทางไป
+[NoWay, polite man] : ผมไปไม่ถึงครับ | ไม่มีทางไปครับ
+[NoWay, joker] : ไปไม่ถึงแฮะ | บินไม่เป็นนะ
+[NoWay, older man] : ลุงไปไม่ถึง | ไม่มีทางไปเลย
+[NoWay, tough woman] : ไปไม่ถึง | ฉันหาทางไปไม่ได้
+[NoWay, gentle woman] : ฉันไปไม่ถึงค่ะ | ไม่มีทางไปเลยค่ะ
+[NoWay, lively woman] : ไปไม่ถึงอ่ะ | ไม่มีทางไปเลยน้า
+[NoWay, older woman] : ป้าไปไม่ถึงจ้ะ | ไม่มีทางไปเลยลูก

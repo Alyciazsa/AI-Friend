@@ -34,7 +34,7 @@ using Il2CppDRS.Model.NPC;
 using Il2CppDRS.Static;
 using SerializableGuid = Il2CppDRS.SerializableGuid.SerializableGuid;
 
-[assembly: MelonInfo(typeof(ITDFriend.FriendMod), "AI Friend", "1.0.2", "AlyciaX")]
+[assembly: MelonInfo(typeof(ITDFriend.FriendMod), "AI Friend", "1.0.3", "AlyciaX")]
 [assembly: MelonGame("PikPok", "IntoTheDeadOurDarkestDays")]
 [assembly: HarmonyDontPatchAll]
 [assembly: System.Reflection.AssemblyMetadata("DeadTogether", "own")] // it keeps the two PCs the same by itself
@@ -55,7 +55,7 @@ namespace ITDFriend
             Log = LoggerInstance; ITDShared.Tools.Log = s => Log.Msg(s); ITDShared.Tools.Complain = Complain;
             ITDShared.Tongue.Start(System.IO.Path.Combine(MelonLoader.Utils.MelonEnvironment.ModsDirectory, "AI Friend"));
             Set.Load(); Friend.Patch(HarmonyInstance);
-            Log.Msg("AI Friend 1.0.2");
+            Log.Msg("AI Friend 1.0.3");
         }
 
         public override void OnUpdate() { try { Options.Update(); Friend.Update(); } catch (Exception e) { Complain("Update: " + e); } }
@@ -93,7 +93,7 @@ namespace ITDFriend
         internal static void Patch(HarmonyLib.Harmony h)
         {
             PatchBag(h); PatchGuns(h); PatchLegs(h); PatchDown(h); PatchDeath(h); PatchHeal(h);
-            PatchPress(h); PatchWalk(h);
+            PatchPress(h); PatchBond(h); PatchWalk(h);
             h.Patch(AccessTools.Method(typeof(AiBuddySystem), nameof(AiBuddySystem.LeaderIsValid)), new HarmonyMethod(AccessTools.Method(typeof(Friend), nameof(LeaderPrefix))));
             h.Patch(AccessTools.Method(typeof(AiEntityManager), nameof(AiEntityManager.Simulate)), new HarmonyMethod(AccessTools.Method(typeof(Friend), nameof(BeforeThinking))), new HarmonyMethod(AccessTools.Method(typeof(Friend), nameof(AfterThinking))));
             h.Patch(AccessTools.Method(typeof(NonPlayableCharacterManager), nameof(NonPlayableCharacterManager.SpawnNpc)), new HarmonyMethod(AccessTools.Method(typeof(Friend), nameof(AppearsPrefix))));
@@ -123,29 +123,31 @@ namespace ITDFriend
             if (!lookedForCoop) FindCoop(harmony);
             UpdateCoop();
             if (wanted && !Here) Find();
-            if (Time.unscaledTime >= nextLook) { nextLook = Time.unscaledTime + .5f; ComeAlong(); if (AtHome || OnTrip) ITDShared.Kits.Halve(game?.m_survivorManager); }
+            if (Time.unscaledTime >= nextLook) { nextLook = Time.unscaledTime + (!Here && !AtHome && Me != null ? .1f : .5f); ComeAlong(); if (AtHome || OnTrip) ITDShared.Kits.Halve(game?.m_survivorManager); }
             if (Here) SameHealth(); else if (hears != null && !OnTrip) Listening(false);
             if (Here && Time.unscaledTime >= nextBody) { nextBody = Time.unscaledTime + .2f; SameBody(); Legs(); JumpLikeYou(); }
-            UpdateDown(); UpdateDeath(); Popup.Update(); Listen(); HoldToTrade(); Feed(Time.deltaTime); CarryBag(); KeepSpeech(); UpdateSigns(); ShowCard(); UpdateTwins();
+            UpdateDown(); UpdateDeath(); Popup.Update(); Listen(); HoldToTrade(); Feed(Time.deltaTime); CarryBag(); KeepSpeech(); UpdateSigns(); ShowCard(); WatchPlaces(); TellCloser(); UpdateTwins();
         }
 
-        static float nextLook, tripSince;
-        static IntPtr cameTo;
+        static float nextLook, tripSince; static Il2CppDRS.Pathfinding.Web.PathfindingWebInstance webNow;
+        static IntPtr cameTo; static CharacterRoot homeBody; // whom you played at home. The trip begins for the game while that one still stands in the shelter
         static bool auto; // tests: a stranger comes along
 
         /// On every trip the friend comes along, once per map: two seconds after you can walk.
         static void ComeAlong()
         {
-            bool trip = Me != null && !Cursor.visible && Time.timeScale > 0f && game.m_gameCycleManager?.m_currentCycle?.m_currentPhase is { } p && NameOf(p) == "GamePhaseScavenge";
-            var web = trip ? All<Il2CppDRS.Pathfinding.Web.PathfindingWebInstance>().FirstOrDefault(x => x.gameObject.scene.IsValid() && x.m_webAsset != null) : null;
+            if (AtHome && Me is { } atHome) homeBody = atHome;
+            bool trip = Me is { } now && now.Pointer != homeBody?.Pointer && !Cursor.visible && Time.timeScale > 0f && game.m_gameCycleManager?.m_currentCycle?.m_currentPhase is { } p && NameOf(p) == "GamePhaseScavenge";
+            if (trip && !(webNow != null && webNow.gameObject.scene.IsValid() && webNow.m_webAsset != null)) webNow = All<Il2CppDRS.Pathfinding.Web.PathfindingWebInstance>().FirstOrDefault(x => x.gameObject.scene.IsValid() && x.m_webAsset != null);
+            var web = trip ? webNow : null;
             if (web == null) { tripSince = 0f; if (Me == null) return; if (game.m_gameCycleManager?.m_currentCycle?.m_currentPhase is { } home && NameOf(home) == "GamePhaseShelterTask") { coming.Clear(); coopTrip = false; } return; }
             if (web.Pointer == cameTo) return;
             coopTrip |= Coop;
             if (!Leads) { cameTo = web.Pointer; return; } // the friend of the PC that was here first comes to this one too
-            var along = Guest ? null : Follower(); if (along == null && !auto) return; // on different maps the follower is with the host
+            var along = Guest ? null : FollowerOf(MySurvivor); if (along == null && !auto) return; // on different maps the follower is with the host
             if (tripSince == 0f) tripSince = Time.time;
-            if (Time.time - tripSince < 2f) return;
-            cameTo = web.Pointer; var said = Spawn(along); if (!said.StartsWith("ok")) FriendMod.Log.Warning("The friend could not come: " + said);
+            if (Coop && Time.time - tripSince < 2f) return;
+            cameTo = web.Pointer; walksIn = true; wentOut = (MySurvivor, along); var said = Spawn(along); if (!said.StartsWith("ok")) FriendMod.Log.Warning("The friend could not come: " + said);
         }
 
         /// A step behind you when the floor goes on there, else where you stand. Two people on one spot can't start sneaking.
@@ -154,6 +156,19 @@ namespace ITDFriend
             NewMap(); var at = me.CharacterTransform.position; float back = -Facing(me) * 1.3f;
             foreach (var x in new[] { back, -back }) if (Floor(at + new Vector3(x, .2f, 0f), out var f) && Mathf.Abs(f.x - at.x - x) < .1f && Mathf.Abs(f.y - at.y) < .25f) return f;
             return at;
+        }
+
+        static bool walksIn; static Vector3? walkInTo; static float walkInBy;
+        /// You come into a map with a few steps. So does the follower: it starts some metres behind you, while the picture is still dark, and walks up to its place.
+        static Vector3 FurtherBack(CharacterRoot me, Vector3 place)
+        {
+            var from = me.CharacterTransform.position; float way = Mathf.Sign(place.x - from.x); if (Mathf.Abs(place.x - from.x) < .5f) return place;
+            foreach (var far in new[] { 4.5f, 3.5f, 2.6f })
+            {
+                bool ok = true; var last = place; for (float x = 1.6f; ok && x <= far + .01f; x += .3f) { ok = Floor(new Vector3(from.x + way * x, last.y + .2f, from.z), out var f) && Mathf.Abs(f.x - from.x - way * x) < .1f && Mathf.Abs(f.y - last.y) < .2f && Clear(last + Vector3.up * .5f, f + Vector3.up * .5f) && Clear(last + Vector3.up * 1.3f, f + Vector3.up * 1.3f); if (ok) last = f; }
+                if (ok) return last;
+            }
+            return place;
         }
 
         static T[] All<T>() where T : Il2CppSystem.Object => Resources.FindObjectsOfTypeAll(Il2CppType.Of<T>()).Select(x => x.TryCast<T>()).Where(x => x != null).ToArray();
@@ -204,7 +219,7 @@ namespace ITDFriend
                     if (like == null && name != null && name.EndsWith(LooksLike)) like = p.Value;
                 }
             if (like == null) return "nobody looks like a scavenger";
-            var at = Beside(me);
+            var at = Beside(me); walkInTo = null; if (walksIn) { walksIn = false; walkInTo = at; at = FurtherBack(me, at); if (at == walkInTo) walkInTo = null; }
             id = along == null ? NewId() : BodyOf(along);
             var born = new Il2CppSystem.Collections.Generic.List<NpcModel>();
             var point = new NpcSpawnPointData { m_npcGuid = like.m_guid, m_position = at, m_rotation = me.CharacterTransform.rotation };
@@ -215,6 +230,7 @@ namespace ITDFriend
             root = null; wanted = true;
             return "ok, health " + born[0].m_health.Value;
         }
+
 
         static Il2CppCysharp.Threading.Tasks.UniTask making; static float madeAt;
         /// Tells why the game could not make the body. Without this the reason would be lost.
@@ -232,7 +248,8 @@ namespace ITDFriend
             if (!m.m_npcIdToCharacterRoots.TryGetValue(id, out var r) || r == null || r.m_isDisposed) return;
             if (!m.m_aiManager.m_characterRootToAiInputProviders.TryGetValue(r, out var input) || input?.m_aiInputRef == null) return;
             if (!m.m_aiManager.m_characterRootToAiEntity.TryGetValue(r, out var e)) return;
-            m.m_npcStatuses.TryGetValue(r, out status);
+            // While a trip still loads, the body can be there before its health is, or before the survivor's. Then in the next frame.
+            if (!m.m_npcStatuses.TryGetValue(r, out var body) || body?.m_model?.m_health == null || OwnerOf(id) is { } o && o.m_model?.m_health == null) return; status = body;
             madeAt = 0f; root = r; inputs = input.m_aiInputRef; ai = e.TryCast<ThreatAiEntity>(); buddy = ai?.m_buddySystem?.TryCast<AiBuddySystem>();
             FriendMod.Log.Msg($"The friend is here. own way finding={ai?.m_pathfindingSystem != null}, can follow={buddy != null}");
             Embody(); NewMind(); NewBag();
@@ -269,7 +286,8 @@ namespace ITDFriend
                     return $"friend at {At(root.CharacterTransform.position)} hp={status?.m_model.m_health.Value:0} {Mood()} keys={Held()} axis={*(float*)((byte*)inputs.Pointer + 0x10):0.0} path={ai?.m_pathfindingSystem?.TraversalHandler?.CurrentState} {Moves(root)} | me {(Me == null ? "-" : At(Me.CharacterTransform.position) + " " + Moves(Me))}";
                 case "click": Obey(new Vector3(F(a[2]), F(a[3]), 0f)); return said; // click x y: as with the middle mouse button on this place
                 case "look": return Click(new Vector3(F(a[2]), F(a[3]), 0f), false);
-                case "closedoors": Set.CloseDoors.Value = a[2] == "on"; return "ok"; case "autoloot": Set.AutoLoot.Value = a[2] == "on"; return "ok"; case "lootkinds": Set.LootKinds.Value = string.Join(" ", a.Skip(2)); return Set.LootKinds.Value;
+                case "closedoors": Set.CloseDoors.Value = a[2] == "on"; return "ok"; case "bricks": Set.Bricks.Value = int.Parse(a[2]); return "bricks " + Set.Bricks.Value;
+                case "bringtools": Set.BringTools.Value = a[2] == "on"; return "ok"; case "autoloot": Set.AutoLoot.Value = a[2] == "on"; return "ok"; case "lootkinds": Set.LootKinds.Value = string.Join(" ", a.Skip(2)); return Set.LootKinds.Value;
                 case "come": ComeToMe(); return "ok";
                 case "search": { var at = new Vector3(F(a[2]), F(a[3]), 0f); Obey(at, BoxAt(at) != null); return said; } // search x y: as with the middle mouse button on what you see there
                 case "spots": return string.Join("\n", spots.Where(x => x != null).Select(x => $"{x.GetIl2CppType().Name} {At(x.GetComponent(Il2CppType.Of<Collider>()).Cast<Collider>().bounds.center)} way {At(x.GetClosestPointOnWeb())} front={x.IsFrontPlaneCover}"));

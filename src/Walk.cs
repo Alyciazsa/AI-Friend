@@ -57,7 +57,7 @@ namespace ITDFriend
             if (goes.m_model.m_operationId.IsEmpty()) { if (now - goesSince > .5f) ArrivedAtTable("stays at home"); return; }
             if (goesTo == default)
             {
-                if (now - goesSince > .3f && Follower() is var f && (f == null || !Same(f.m_guid, goes.m_guid))) { ArrivedAtTable("is not the follower"); return; }
+                if (now - goesSince > .3f && !IsFollower(goes)) { ArrivedAtTable("is not the follower"); return; }
                 if (!game.m_operationsManager.m_operationsDict.TryGetValue(goes.m_model.m_operationId, out var o) || o?.TryCast<InteractableOperation>() is not { } job) return;
                 var spot = job.Cast<ISurvivorOperation>().GetOperatingPosition(goesBody); if (spot == null) { ArrivedAtTable("has no place at the table"); return; } goesTo = spot.position; goesTo.z = 0f;
             }

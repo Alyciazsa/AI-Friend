@@ -8,6 +8,7 @@ using Il2CppDRS.Database.Character.CharacterAttributeData.Jumping;
 using Il2CppDRS.Database.Character.Wrappers;
 using Il2CppDRS.Game.Environment.Traversal;
 using Il2CppDRS.Pathfinding;
+using Il2CppDRS.Game.Pathfinding.SpecialTraversal;
 using Il2CppDRS.Database.Pathfinding;
 using Il2CppDRS.Static;
 using Il2CppDRS.Pathfinding.Web;
@@ -19,11 +20,31 @@ namespace ITDFriend
     /// The net of the game leaves out most of the gaps. Where you land when you jump is worked out from the flight, and corrected when the follower sees you do it.
     static unsafe partial class Friend
     {
-        sealed class Gap { public Vector3 From, To; public int Way; public JumpVolume Place; public float BadUntil; public bool InNet; }
+        sealed class Gap { public Vector3 From, To; public int Way; public JumpVolume Place; public float BadUntil; public bool InNet; public int Missed; }
         static List<Gap> gaps; static Vector3[] points; static List<(int, float)>[] links; static (int, int)[] flat; static float gapsAt, lowest; static string netJumps = "";
         const float JumpCosts = 1.5f;
 
-        static void ForgetWays() { gaps = null; points = null; }
+        static PathfindingWebInstance[] websKept; static JumpVolume[] jumpsKept; static VaultVolume[] vaultsKept;
+        static VaultVolume[] Vaults() { if (vaultsKept == null || vaultsKept.Any(v => v == null)) vaultsKept = All<VaultVolume>(); return vaultsKept; }
+        static void ForgetWays() { gaps = null; points = null; ladders = null; websKept = null; jumpsKept = null; vaultsKept = null; }
+
+        static LadderSpecialPathfindingTraversalVolume[] ladders; static float laddersNext;
+        /// Some ladders are pulled down first. Until then their ends are switched off in the game's net, and pulling this kind down does not switch them on again.
+        /// You climb it, and everybody else walks round to the next way up. So: a ladder that is there to climb has its ends on.
+        static void OpenLadders(float now)
+        {
+            if (now < laddersNext) return; laddersNext = now + 1f; ladders ??= All<LadderSpecialPathfindingTraversalVolume>().Where(x => x != null && x.gameObject.scene.IsValid()).ToArray();
+            foreach (var l in ladders)
+            {
+                if (l == null || !Climbable(l)) continue; int n = 0; foreach (var e in Ends_(l)) if (e.m_disabledRuntime) { e.m_disabledRuntime = false; n++; }
+                if (n > 0) { points = null; FriendMod.Log.Msg($"The ladder at {At(l.transform.position)} is down: {n} ends of it can be used now."); }
+            }
+        }
+        static bool Climbable(LadderSpecialPathfindingTraversalVolume l) => l.isActiveAndEnabled && l.m_volume is { } v && v.isActiveAndEnabled;
+        static IEnumerable<PathfindingNode> Ends_(LadderSpecialPathfindingTraversalVolume l)
+        {
+            foreach (var c in new[] { l.m_upConnection, l.m_topEntryConnection, l.m_topExitConnection, l.m_bottomEntryConnection, l.m_bottomExitConnection }) { if (c?.m_fromNode is { } a) yield return a; if (c?.m_toNode is { } b) yield return b; }
+        }
         /// Is there really something to stand on? Some floors of the net are not there yet, or not any more.
         static bool Solid(Vector3 p) => Physics.Raycast(new Vector3(p.x, p.y + .9f, 0f), Vector3.down, out var hit, 1.7f, ~0, QueryTriggerInteraction.Ignore) && hit.collider != null;
 
@@ -44,6 +65,7 @@ namespace ITDFriend
             var mine = UnityEngine.Object.Instantiate(old).Cast<HumanAttributes>(); mine.name = old.name; mine.hideFlags = HideFlags.HideAndDontSave; mine.m_jumpingData = from.m_jumpingData; mine.m_ledgeGrabData = from.m_ledgeGrabData; mine.m_landingData = from.m_landingData; root.m_baseAttributes = mine;
             T Of<T>(CharacterRoot r) where T : Il2CppSystem.Object { var all = r.m_systemsList; for (int i = 0; all != null && i < all.Count; i++) if (all[i]?.TryCast<T>() is { } x) return x; return null; }
             if (Of<CharacterLedgeSystem>(root) is { } l && Of<CharacterLedgeSystem>(you) is { } yl) l.m_data = yl.m_data;
+            DodgeLikeYou(you);
             FriendMod.Log.Msg("Jumps like a survivor.");
         }
 
@@ -53,20 +75,22 @@ namespace ITDFriend
         {
             if (points != null && points.Length > 0 && Time.time - gapsAt < 20f) return; var known = gaps; var at = new Dictionary<IntPtr, int>(); var p = new List<Vector3>(); var l = new List<List<(int, float)>>(); var f = new List<(int, int)>(); var over = new List<(int, int, float, int)>(); int can = root.m_traversalFlags;
             int Of(PathfindingNode n) { if (!at.TryGetValue(n.Pointer, out var i)) { at[n.Pointer] = i = p.Count; p.Add(n.m_position); l.Add(new()); } return i; }
-            bool Off(PathfindingNode n) => n.m_disabled || n.m_disabledRuntime;
-            foreach (var x in All<PathfindingWebInstance>())
+            bool Off(PathfindingNode n) => n.m_disabledRuntime;
+            if (websKept == null || websKept.Length == 0 || websKept.Any(x => x == null)) { websKept = All<PathfindingWebInstance>(); jumpsKept = null; }
+            if (jumpsKept == null || jumpsKept.Any(v => v == null)) jumpsKept = All<JumpVolume>(); // they are looked up once per map: such a look takes a whole picture of the game
+            foreach (var x in websKept)
             {
                 if (!x.gameObject.scene.IsValid() || x.m_webAsset is not { } w) continue;
                 foreach (var c in w.m_connections)
                 {
                     if (c == null || c.m_fromNode == null || c.m_toNode == null) continue; int flags = (int)(c.m_traversableBy?.TryCast<TraversalFlagsAsset>()?.m_flags ?? 0); int a = Of(c.m_fromNode), b = Of(c.m_toNode); if ((flags & can) == 0 || Off(c.m_fromNode) || Off(c.m_toNode)) continue;
-                    bool pass = true; for (int i = 0; pass && c.m_obstacles != null && i < c.m_obstacles.Count; i++) pass = ((c.m_obstacles[i].ObstacleTypeId?.TypeFlag ?? 0) & ~Passes) == 0; if (!pass) continue;
+                    bool pass = true; for (int i = 0; pass && c.m_obstacles != null && i < c.m_obstacles.Count; i++) pass = !c.m_obstacles[i].ObstacleEnabled || ((c.m_obstacles[i].ObstacleTypeId?.TypeFlag ?? 0) & ~Passes) == 0; if (!pass) continue;
                     if ((flags & 1) == 0 && Mathf.Abs(p[a].x - p[b].x) > 1.5f) { over.Add((a, b, Mathf.Max(c.m_length, .1f), flags)); continue; } l[a].Add((b, Mathf.Max(c.m_length, .1f)));
                     if ((flags & 1) != 0 && Mathf.Abs(p[a].z) < .5f && Mathf.Abs(p[b].z) < .5f && Mathf.Abs(p[a].x - p[b].x) > .05f && Mathf.Abs(p[a].y - p[b].y) < 1.3f) f.Add((a, b));
                 }
             }
             points = p.ToArray(); links = l.ToArray(); flat = f.ToArray(); gaps = new(); gapsAt = Time.time;
-            foreach (var v in All<JumpVolume>()) if (v.gameObject.scene.IsValid() && v.m_launchPoint != null) { var g = new Gap { Place = v, From = v.m_launchPoint.position, Way = v.Direction.ToString().Contains("Right") ? 1 : -1 }; if (known?.FirstOrDefault(k => k.Place != null && k.Place.Pointer == v.Pointer) is { } k) gaps.Add(k); else if (Lands(g)) gaps.Add(g); }
+            foreach (var v in jumpsKept) if (v.gameObject.scene.IsValid() && v.m_launchPoint != null) { var g = new Gap { Place = v, From = v.m_launchPoint.position, Way = v.Direction.ToString().Contains("Right") ? 1 : -1 }; if (known?.FirstOrDefault(k => k.Place != null && k.Place.Pointer == v.Pointer) is { } k) gaps.Add(k); else if (Lands(g)) gaps.Add(g); }
             var seen = new StringBuilder(); // the net's own links over a gap: they only count as a jump
             foreach (var (a, b, d, flags) in over)
             {
@@ -77,6 +101,12 @@ namespace ITDFriend
             if (known != null) gaps.AddRange(known.Where(k => k.Place == null));
         }
 
+        /// How far the floor goes on in this direction, without a hole or a high step.
+        static float FloorTo(Vector3 my, int way, float most)
+        {
+            float d = 0f, y = my.y; while (d < most) { if (!FloorAt(my.x + way * (d + .2f), y, .4f, out float h) || Mathf.Abs(h - y) > .4f) return d; y = h; d += .2f; }
+            return most;
+        }
         /// The height of the floor at x, on the piece that is nearest below (or a little above) y.
         static bool FloorAt(float x, float y, float above, out float floor)
         {
@@ -94,7 +124,7 @@ namespace ITDFriend
             {
                 float at = g.From.x + x * g.Way, y = Height(x); if (g.From.y - y > DeepestLeap) return false;
                 if (FloorAt(at, Height(x - .1f), .05f, out var h) && h >= y && (x > 1.8f || Mathf.Abs(h - g.From.y) > .3f)) { g.To = new Vector3(at + .4f * g.Way, h, 0f); return true; } // lands on it
-                if (x > 1.8f && FloorAt(at + .6f * g.Way, y, 1.2f, out h) && h > y + .3f && !FloorAt(at, h, .1f, out var same) | same < h - .3f) { g.To = new Vector3(at + 1f * g.Way, h, 0f); return true; } // catches the edge
+                if (x > 1.8f && FloorAt(at + .6f * g.Way, y, 1.2f, out h) && h > y + .05f && !FloorAt(at, h, .1f, out var same) | same < h - .3f) { g.To = new Vector3(at + 1f * g.Way, h, 0f); return true; } // catches the edge
             }
             return false;
         }

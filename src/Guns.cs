@@ -12,6 +12,7 @@ using Il2CppDRS.Model.Character.Equipment;
 using Il2CppDRS.Model.Inventory;
 using Il2CppDRS.Model.Item;
 using Il2CppDRS.SerializableGuid;
+using Il2CppInterop.Runtime;
 using UnityEngine;
 
 namespace ITDFriend
@@ -19,7 +20,7 @@ namespace ITDFriend
     /// Guns in the hands of the friend: which one it holds, its ammo, and who uses ammo up.
     static unsafe partial class Friend
     {
-        [Flags] enum Hold { None, Melee = 1, Gun = 2 }
+        [Flags] enum Hold { None, Melee = 1, Gun = 2, Brick = 4 }
         static readonly System.Collections.Generic.Dictionary<Guid, Hold> armsKinds = new();
 
         static Hold KindOf(SerializableGuid g)
@@ -29,7 +30,7 @@ namespace ITDFriend
             var k = Hold.None;
             bool ammo = false, reload = false; // things to throw have ammo too (themselves), but nothing to reload
             foreach (var p in Parts(w)) { if (p.TryCast<StealthExecutionComponentDefinition>() != null) k |= Hold.Melee; ammo |= p.TryCast<AmmoComponentDefinition>()?.m_ammoItemRequirement != null; reload |= p.TryCast<ReloadComponentDefinition>() != null; }
-            if (ammo && reload) k |= Hold.Gun;
+            if (ammo && reload) k |= Hold.Gun; if (IsBrick(w)) k |= Hold.Brick;
             return armsKinds[G(g)] = k;
         }
 
@@ -40,7 +41,14 @@ namespace ITDFriend
             return null;
         }
 
-        static WeaponDefinition WeaponNamed(SerializableGuid g) => All<WeaponDefinition>().FirstOrDefault(x => Same(x.Guid, g));
+        /// A look through all things that are loaded takes as long as a whole picture of the game, so what was found is remembered. Between two trips the game loads its kinds again: an empty shell is looked up anew.
+        static readonly System.Collections.Generic.Dictionary<Guid, WeaponDefinition> weaponKinds = new();
+        static WeaponDefinition WeaponNamed(SerializableGuid g)
+        {
+            if (weaponKinds.TryGetValue(G(g), out var w) && w != null && w.m_baseComponentDefinitions != null) return w;
+            foreach (var x in All<WeaponDefinition>()) if (!weaponKinds.TryGetValue(G(x.Guid), out var had) || had == null || had.m_baseComponentDefinitions == null) weaponKinds[G(x.Guid)] = x;
+            return weaponKinds.TryGetValue(G(g), out w) && w != null ? w : null;
+        }
         static AmmoComponentDefinition AmmoOf(SerializableGuid weapon) => WeaponNamed(weapon) is { } w ? Parts(w).Select(p => p.TryCast<AmmoComponentDefinition>()).FirstOrDefault(p => p != null) : null;
 
         /// The gun in its hands, and the ammo part of it.
@@ -111,8 +119,9 @@ namespace ITDFriend
 
         static bool Clear(Vector3 a, Vector3 b)
         {
+            var mine = root == null || root.m_isDisposed ? null : root.CharacterTransform; // none yet while they come in
             foreach (var h in Physics.RaycastAll(a, b - a, Vector3.Distance(a, b), ~0, QueryTriggerInteraction.Ignore))
-                if (h.collider != null && !h.collider.transform.IsChildOf(root.CharacterTransform) && h.collider.GetComponentInParent<Il2CppPikPok.Core.GameObjectPool.Poolable>() == null) { blockedBy = h.collider.name; return false; }
+                if (h.collider != null && (mine == null || !h.collider.transform.IsChildOf(mine)) && h.collider.GetComponentInParent<Il2CppPikPok.Core.GameObjectPool.Poolable>() == null) { blockedBy = h.collider.name; return false; }
             blockedBy = ""; return true;
         }
         static string blockedBy = "";

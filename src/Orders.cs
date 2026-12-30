@@ -124,6 +124,7 @@ namespace ITDFriend
             }
             ACoverVolume hide = null; foreach (var s in spots) if (hide == null && s != null && s.isActiveAndEnabled && InSpot(s, at)) hide = s;
             if (BoxAt(at) is { } b && (hide == null || Mathf.Abs(at.x - b.At.x) < Mathf.Abs(at.x - Middle(hide)) + .15f)) { if (go) Search(b, false); return "Search this"; }
+            if (SpotAt(at, out var area) is { } way && (hide == null || HasLock(way))) { if (go) OpenSpot(way, area); return "Open this"; }
             if (hide != null) { if (go) { toSearch.Clear(); spot = hide; Give(Order.Hide); } return "Hide here"; }
             if (!Floor(at, out var f)) return "";
             if (go) { toSearch.Clear(); waitAt = f; Give(Order.Wait); Speak(Talk.Staying, 1f); }
@@ -184,7 +185,7 @@ namespace ITDFriend
         /// The words rise up to the speech bubble, never over it.
         static float UnderSpeech(float x, float half, float k)
         {
-            if (speech == null || bubble == null || !Edges(bubble, out float low, out float top) || corners == null) return 9999f; float mid = Camera.main.WorldToScreenPoint(bubble.m_followTransform.position).x * k;
+            if (speech == null || bubble == null || bubble.m_followTransform == null || Camera.main == null || !Edges(bubble, out float low, out float top) || corners == null) return 9999f; float mid = Camera.main.WorldToScreenPoint(bubble.m_followTransform.position).x * k;
             return Mathf.Abs(mid - x) < half + 110f ? low * k - 24f : 9999f;
         }
 
@@ -203,16 +204,22 @@ namespace ITDFriend
         static void MakeWords()
         {
             if (CopyText(canvas.transform) is not { } w) return; var go = w.gameObject;
+            try { Finish(w, go); } catch (Exception e) { UnityEngine.Object.DestroyImmediate(go); note = null; noteFade = null; nextWords = Time.realtimeSinceStartup + 2f; FriendMod.Complain("The words: " + e.Message); } // never a half finished one on the screen
+        }
+        static void Finish(ASmartText w, GameObject go)
+        {
             w.alignment = TextAnchor.MiddleCenter; w.fontSize = 28; w.color = Color.white;
             note = go.transform.Cast<RectTransform>(); note.anchorMin = note.anchorMax = Vector2.zero; note.pivot = new Vector2(.5f, .5f); note.sizeDelta = new Vector2(400f, 36f);
-            noteFade = go.AddComponent(Il2CppType.Of<CanvasGroup>()).Cast<CanvasGroup>(); var edge = go.AddComponent(Il2CppType.Of<Outline>()).Cast<Outline>(); edge.effectColor = new Color(0f, 0f, 0f, .75f); edge.effectDistance = new Vector2(1.5f, -1.5f); words = w;
+            // the copied text may have brought its own: a second one can't be added, and the copy stayed on screen half finished
+            noteFade = (go.GetComponent(Il2CppType.Of<CanvasGroup>()) is { } had ? had : go.AddComponent(Il2CppType.Of<CanvasGroup>())).Cast<CanvasGroup>(); noteFade.alpha = 0f; noteFade.blocksRaycasts = false; var edge = (go.GetComponent(Il2CppType.Of<Outline>()) is { } line ? line : go.AddComponent(Il2CppType.Of<Outline>())).Cast<Outline>(); edge.effectColor = new Color(0f, 0f, 0f, .75f); edge.effectDistance = new Vector2(1.5f, -1.5f); words = w;
         }
 
         /// A text in the game's own letters: a copy of one the game has on screen. Not every text can be copied, so it goes on to the next one. Null: none now, later again.
         static ASmartText CopyText(Transform parent)
         {
             if (Time.realtimeSinceStartup < nextWords) return null;
-            foreach (var like in All<ASmartText>().Where(x => x != null && x.gameObject.scene.IsValid() && x.gameObject.activeInHierarchy && x.name != "inlineImages").OrderBy(x => x.GetComponents(Il2CppType.Of<Component>()).Length + x.transform.childCount).Take(5))
+            foreach (var like in All<ASmartText>().Where(x => x != null &&
+                x.gameObject.scene.IsValid() && x.gameObject.activeInHierarchy && x.name is not ("inlineImages" or "Words")).OrderBy(x => x.GetComponents(Il2CppType.Of<Component>()).Length + x.transform.childCount).Take(5))
             {
                 GameObject go = null;
                 try
@@ -221,7 +228,8 @@ namespace ITDFriend
                     var w = go.GetComponent(Il2CppType.Of<ASmartText>())?.TryCast<ASmartText>(); if (w is null) { UnityEngine.Object.Destroy(go); FriendMod.Log.Msg("no words in a copy of " + like.name); continue; }
                     foreach (var c in go.GetComponents(Il2CppType.Of<MonoBehaviour>())) if (c is not null && c.Pointer != w.Pointer) UnityEngine.Object.DestroyImmediate(c);
                     for (int i = go.transform.childCount - 1; i >= 0; i--) UnityEngine.Object.DestroyImmediate(go.transform.GetChild(i).gameObject);
-                    w.enabled = true; w.raycastTarget = false;
+                    w.enabled = true; w.raycastTarget = false; if (w.TryCast<Il2CppPikPok.UI.SmartText>() is { } smart) smart.globalFont = "Heading-Super-Bold"; w.fontStyle = FontStyle.Normal; w.resizeTextForBestFit = false; // always the same letters, whatever text was there to copy // else it shows what the game wrote there, for example the date of a new day, until it says something itself
+                    w.text = "";
                     w.horizontalOverflow = Il2CppPikPok.UI.HorizontalWrapMode.Overflow; w.verticalOverflow = UnityEngine.VerticalWrapMode.Overflow;
                     var r = go.transform.Cast<RectTransform>(); r.localScale = Vector3.one; go.SetActive(true);
                     return w;

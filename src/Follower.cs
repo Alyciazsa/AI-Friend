@@ -7,6 +7,7 @@ using FlowManager = Il2CppPikPok.TreeFlowManager.FlowManager;
 using Il2CppDRS.Game.ShelterStations;
 using Il2CppDRS.Game.Character;
 using Il2CppDRS.Game.Survivor;
+using Interactable = Il2CppDRS.Game.Environment.Interactable.Interactable;
 using Il2CppInterop.Runtime;
 using UnityEngine;
 using SerializableGuid = Il2CppDRS.SerializableGuid.SerializableGuid;
@@ -17,7 +18,7 @@ namespace ITDFriend
     static unsafe partial class Friend
     {
         const float AskNear = 1.8f;
-        static float askSince; static bool askDone, addPlace;
+        static float askSince; static bool askDone; static int needPlaces, tripPlaces;
 
         static string NameOf(Survivor s) => ITDShared.Tools.NameOf(s);
         static bool AtHome => game?.m_gameCycleManager?.m_currentCycle?.m_currentPhase is { } p && NameOf(p) == "GamePhaseShelterTask";
@@ -25,10 +26,12 @@ namespace ITDFriend
 
         // ---------- the job ----------
 
-        static MapStation Table()
+        static MapStation Table() => StationOf(TableThing());
+        static MapStation StationOf(Interactable i) => i?.m_stationModule?.TryCast<Il2CppDRS.Game.Environment.Interactable.Module.ShelterStationProviderModule.ShelterStationProviderModule>()?.m_shelterStation?.TryCast<MapStation>();
+        static Interactable TableThing()
         {
             var all = game.m_interactableManager.m_allInteractables;
-            for (int i = 0; i < all.Count; i++) if (all[i]?.m_stationModule?.TryCast<Il2CppDRS.Game.Environment.Interactable.Module.ShelterStationProviderModule.ShelterStationProviderModule>()?.m_shelterStation?.TryCast<MapStation>() is { } m) return m;
+            for (int i = 0; i < all.Count; i++) if (StationOf(all[i]) != null) return all[i];
             return null;
         }
 
@@ -43,24 +46,25 @@ namespace ITDFriend
             where = m.m_interactableId; return true;
         }
 
-        /// The follower is whoever works at the map table without having a trip of their own. That is in the saved game, so it is still true after going back to the last checkpoint.
-        static Survivor Follower()
+        /// Followers are those who work at the map table without having a trip of their own. That is in the saved game, so it is still true after going back to the last checkpoint.
+        static System.Collections.Generic.List<Survivor> Followers()
         {
-            var people = game?.m_survivorManager?.m_idToCharacter; if (people == null) return null;
+            var all = new System.Collections.Generic.List<Survivor>(); var people = game?.m_survivorManager?.m_idToCharacter; if (people == null) return all;
             SerializableGuid table = default; bool known = false;
             if (AtHome && Table() is { } t) { table = t.m_assignmentModule.Cast<Il2CppDRS.Game.Environment.Interactable.Module.AssignmentModule.InteractableAssignmentModule>().m_parent.Guid; known = true; }
             else foreach (var s in people) if (Sent(s.Value.m_guid) && WorksAt(s.Value, out table)) { known = true; break; }
-            if (!known) return null;
-            foreach (var s in people) if (!Sent(s.Value.m_guid) && WorksAt(s.Value, out var at) && Same(at, table) && s.Value.m_model.m_health.Value > 0f) return s.Value;
-            return null;
+            if (!known) return all;
+            foreach (var s in people) if (!Sent(s.Value.m_guid) && WorksAt(s.Value, out var at) && Same(at, table) && s.Value.m_model.m_health.Value > 0f) all.Add(s.Value);
+            return all;
         }
+        static bool IsFollower(Survivor s) => Followers().Any(f => Same(f.m_guid, s.m_guid));
 
-        /// The table has one more place while somebody is asked or is already there.
+        /// The table has one more place for everybody who is asked or is already there.
         static void PlacesPostfix(MapStation __instance, Il2CppSystem.Collections.Generic.List<byte> __0)
         {
             try
             {
-                int want = __0.Count + (addPlace ? 1 : 0); var used = __instance.m_interactableMultiAssignmentModel?.m_operationsSlots;
+                tripPlaces = __0.Count; int want = Math.Max(__0.Count, needPlaces); var used = __instance.m_interactableMultiAssignmentModel?.m_operationsSlots;
                 for (int i = 0; used != null && i < used.Count; i++) if (!used[i].IsEmpty()) want = Math.Max(want, i + 1);
                 while (__0.Count < want) __0.Add(1);
             }
@@ -72,16 +76,52 @@ namespace ITDFriend
             var places = new Il2CppSystem.Collections.Generic.List<byte>(); t.FillInSlotWithCapacity(places); t.m_assignmentModule.InitSlots(places.Cast<Il2CppSystem.Collections.Generic.IReadOnlyList<byte>>()); return places.Count;
         }
 
-        static void TakeAlong(Survivor s)
+        /// The game counts when the shelter loads, with the followers still on the list, and writes the sign over the table only when somebody is put there or taken away.
+        static void WatchPlaces()
         {
-            if (!AtHome || Table() is not { } table || !game.m_playableCharacterManager.m_survivorIdToCharacterRoots.TryGetValue(s.m_guid, out var body)) return;
-            if (Follower() is { } old) LeaveHome(old);
-            game.m_shelterStationManager.TryUnassignAndRefundCharacter(s);
-            GoesToTable(s, body); addPlace = true; try { table.m_assignmentModule.AssignCharacter(body, CountPlaces(table) - 1, 0); } finally { addPlace = false; }
-            FriendMod.Log.Msg($"{NameOf(s)} is the follower now: {Follower()?.m_guid.Equals(s.m_guid)}");
+            if (!AtHome || Time.unscaledTime < nextPlaces) return; nextPlaces = Time.unscaledTime + 1f;
+            try
+            {
+                if (Table() is not { } t) { signPlaces = -1; return; }
+                var places = new Il2CppSystem.Collections.Generic.List<byte>(); t.FillInSlotWithCapacity(places); if (places.Count != t.m_assignmentModule.SlotCount) CountPlaces(t);
+                int now = t.m_assignmentModule.SlotCount; if (now == signPlaces) return;
+                signPlaces = now; if (TableThing() is { m_iconModule: { } sign }) sign.UpdateData();
+            }
+            catch (Exception e) { FriendMod.Complain("Sign over the map table: " + e); }
+        }
+        static float nextPlaces; static int signPlaces = -1;
+
+        /// The first place behind those of the scavengers.
+        static void SitDown(MapStation table, CharacterRoot body)
+        {
+            CountPlaces(table); int at = tripPlaces; var used = table.m_interactableMultiAssignmentModel?.m_operationsSlots; while (used != null && at < used.Count && !used[at].IsEmpty()) at++;
+            needPlaces = at + 1; try { CountPlaces(table); table.m_assignmentModule.AssignCharacter(body, at, 0); } finally { needPlaces = 0; }
         }
 
-        static void LeaveHome(Survivor s) { game.m_shelterStationManager.TryUnassignAndRefundCharacter(s); if (Table() is { } t) CountPlaces(t); FriendMod.Log.Msg(NameOf(s) + " stays at home."); }
+        static void TakeAlong(Survivor s, Survivor inviter)
+        {
+            if (!AtHome || Table() is not { } table || !game.m_playableCharacterManager.m_survivorIdToCharacterRoots.TryGetValue(s.m_guid, out var body)) return;
+            if (Replaces(inviter, s) is { } old) LeaveHome(old);
+            game.m_shelterStationManager.TryUnassignAndRefundCharacter(s);
+            GoesToTable(s, body); SitDown(table, body); WritePair(s, inviter);
+            FriendMod.Log.Msg($"{NameOf(s)} is the follower of {(inviter == null ? "?" : NameOf(inviter))} now: {IsFollower(s)}");
+        }
+
+        /// Who stays at home when this survivor asks somebody new: their follower until now, or without a free place somebody whose inviter has no trip.
+        static Survivor Replaces(Survivor inviter, Survivor asked)
+        {
+            var all = Followers().Where(f => !Same(f.m_guid, asked.m_guid)).ToList();
+            if (inviter != null && all.FirstOrDefault(f => InviterOf(f) is { } b && Same(b.m_guid, inviter.m_guid)) is { } mine) return mine;
+            if (Table() is { } t) CountPlaces(t);
+            return all.Count < Math.Max(1, tripPlaces) ? null : all.FirstOrDefault(f => InviterOf(f) is not { } b || !Sent(b.m_guid)) ?? all[^1];
+        }
+
+        static void LeaveHome(Survivor s)
+        {
+            game.m_shelterStationManager.TryUnassignAndRefundCharacter(s); FriendMod.Log.Msg(NameOf(s) + " stays at home."); if (Table() is not { } t) return;
+            foreach (var f in Followers()) if (BodyAtHome(f) is { } body) { var by = InviterOf(f); game.m_shelterStationManager.TryUnassignAndRefundCharacter(f); SitDown(t, body); WritePair(f, by); } // no gap, else one more could scavenge
+            CountPlaces(t);
+        }
 
         // ---------- asking ----------
 
@@ -120,11 +160,14 @@ namespace ITDFriend
             if (Guest) { Say("The host picks the follower."); return "guest"; }
             if (online != null && cPuppet() is { m_isDisposed: false } p && BodyAtHome(s)?.Pointer == p.Pointer) { Say($"The other player plays {name}."); return "player 2"; }
             if (Sent(s.m_guid)) { Say(name + " goes on their own trip."); return "own trip"; }
-            var now = Follower();
-            if (now != null && Same(now.m_guid, s.m_guid))
-                Popup.Ask("Follower", $"{name} is your follower.\nShould {name} stay at home instead?", "Stay home", "Come with me", () => LeaveHome(s));
+            var you = MySurvivor; if (you == null) return "nobody is played"; if (IsFollower(you)) { Say($"{NameOf(you)} is a follower already."); return "you are one"; }
+            var by = IsFollower(s) ? InviterOf(s) ?? you : null; var old = Replaces(you, s); string home = old == null ? "" : $"\n{NameOf(old)} stays at home then.";
+            if (by != null && Same(by.m_guid, you.m_guid))
+                Popup.Ask("Follower", $"{name} is {NameOf(you)}'s follower.\nShould {name} stay at home instead?", "Stay home", "Come with me", () => LeaveHome(s));
+            else if (by != null)
+                Popup.Ask("Follower", $"{name} is {NameOf(by)}'s follower.\nShould {name} go with {NameOf(you)} instead?" + home, "Yes", "No", () => TakeAlong(s, you));
             else
-                Popup.Ask("Follower", $"Do you want {name} to be your follower on this scavenging trip?" + (now != null ? $"\n{NameOf(now)} stays at home then." : !s.m_model.m_operationId.IsEmpty() ? $"\n{name} stops the current job." : ""), "Yes", "No", () => TakeAlong(s));
+                Popup.Ask("Follower", $"Do you want {name} to be {NameOf(you)}'s follower on this scavenging trip?" + (home != "" ? home : !s.m_model.m_operationId.IsEmpty() ? $"\n{name} stops the current job." : ""), "Yes", "No", () => TakeAlong(s, you));
             return "asked " + name;
         }
 
